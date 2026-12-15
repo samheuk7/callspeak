@@ -8,18 +8,14 @@ struct MainView: View {
 
     @ObservedObject var coordinator: TTSCoordinator
     @Binding var showSetupGuide: Bool
-    @Binding var showSettings: Bool
-    @Binding var showDialSheet: Bool
-    @Binding var showTranscriptSheet: Bool
+    @Binding var activeTab: AppTab
 
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
-    @State private var hostWindow: NSWindow?
     @State private var didApplyInitialCompactWidth = false
     @FocusState private var isEditorFocused: Bool
 
     private let compactMinWidth: CGFloat = 340
-    private let settingsPanelWidth: CGFloat = 380
 
     private var theme: AppTheme {
         AppTheme(colorScheme: colorScheme)
@@ -39,27 +35,36 @@ struct MainView: View {
 
             Divider()
 
-            HStack(spacing: 0) {
-                leftWorkspaceColumn
-                    .frame(minWidth: compactMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                    .background(theme.windowBg)
+            // Single unified 390x640 window — switches cleanly between 말하기 / 전화 / 기록 / 설정
+            Group {
+                switch activeTab {
+                case .speak:
+                    leftWorkspaceColumn
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(theme.windowBg)
 
-                if showSettings {
-                    Divider()
+                case .dial:
+                    QuickDialView(coordinator: coordinator) {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            activeTab = .speak
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    settingsInspectorPane
-                        .frame(width: settingsPanelWidth)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                case .transcript:
+                    CallTranscriptView(coordinator: coordinator)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                case .settings:
+                    settingsTabContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
         .foregroundStyle(theme.textPrimary)
-        .frame(minWidth: showSettings ? compactMinWidth + settingsPanelWidth : compactMinWidth, minHeight: 540)
+        .frame(minWidth: compactMinWidth, minHeight: 540)
         .background(WindowAccessor { window in
-            if hostWindow !== window {
-                hostWindow = window
-            }
-            if !didApplyInitialCompactWidth && !showSettings {
+            if !didApplyInitialCompactWidth {
                 didApplyInitialCompactWidth = true
                 if window.frame.size.width > 430 {
                     var f = window.frame
@@ -68,9 +73,6 @@ struct MainView: View {
                 }
             }
         })
-        .onChange(of: showSettings) { expanded in
-            adjustWindowWidth(expanded: expanded)
-        }
         .sheet(isPresented: $showAddPhraseSheet) {
             QuickPhraseEditorSheet(
                 existing: nil,
@@ -81,7 +83,16 @@ struct MainView: View {
             )
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
+                    coordinator.refreshVoices()
+                } label: {
+                    Label(t("새로고침", "Refresh"), systemImage: "arrow.clockwise")
+                }
+                .help(t("음성 및 오디오 장치 새로고침 (⌘R)", "Refresh voices and audio devices (⌘R)"))
+                .accessibilityLabel(t("음성 및 오디오 장치 새로고침", "Refresh voices and audio devices"))
+
                 Button {
                     showSetupGuide = true
                 } label: {
@@ -93,78 +104,58 @@ struct MainView: View {
         }
     }
 
-    // MARK: - Window Resize Sync
-
-    private func adjustWindowWidth(expanded: Bool) {
-        guard let window = hostWindow ?? NSApp.keyWindow else { return }
-        var frame = window.frame
-        let delta = expanded ? settingsPanelWidth : -settingsPanelWidth
-        var newWidth = max(compactMinWidth, frame.size.width + delta)
-        if let screenFrame = window.screen?.visibleFrame {
-            newWidth = min(newWidth, screenFrame.width)
-            if frame.origin.x + newWidth > screenFrame.maxX {
-                frame.origin.x = max(screenFrame.minX, screenFrame.maxX - newWidth)
-            }
-        }
-        frame.size.width = newWidth
-        window.setFrame(frame, display: true, animate: true)
-    }
-
-    // MARK: - High-Contrast Top Action Strip + Status Bar (No >> Overflow)
+    // MARK: - Top 4-Tab Switcher + Live Status Row
 
     private var statusHeaderBar: some View {
         VStack(spacing: 8) {
-            // Row 1: 4-button Direct Action Strip (전화 · 기록 · 새로고침 · 설정)
+            // Row 1: 4 Equal Tabs (말하기 · 전화 · 기록 · 설정)
             HStack(spacing: 6) {
-                topActionChip(
+                topTabChip(
+                    title: t("말하기", "Speak"),
+                    systemImage: "text.bubble.fill",
+                    accent: theme.accentBlue,
+                    selected: activeTab == .speak,
+                    helpText: t("문장 입력 및 음성 읽기 화면", "Text-to-speech composer")
+                ) {
+                    activeTab = .speak
+                }
+
+                topTabChip(
                     title: t("전화", "Dial"),
                     systemImage: "phone.fill",
                     accent: Color(red: 0.12, green: 0.66, blue: 0.28),
-                    highlighted: false,
-                    helpText: t("iPhone 연동 전화 걸기 (⌘D)", "Dial via iPhone Continuity (⌘D)")
+                    selected: activeTab == .dial,
+                    helpText: t("iPhone 연동 전화 걸기 화면 (⌘D)", "Dial via iPhone Continuity (⌘D)")
                 ) {
-                    showDialSheet = true
+                    activeTab = .dial
                 }
 
-                topActionChip(
+                topTabChip(
                     title: coordinator.sessionTranscript.isEmpty
                         ? t("기록", "Log")
                         : "\(t("기록", "Log")) \(coordinator.sessionTranscript.count)",
                     systemImage: "doc.text.fill",
                     accent: theme.accentBlue,
-                    highlighted: !coordinator.sessionTranscript.isEmpty,
-                    helpText: t("통화 내용 텍스트 저장 (⌘S)", "Save call transcript as text (⌘S)")
+                    selected: activeTab == .transcript,
+                    helpText: t("통화 내용 기록 보기 및 .txt 저장 (⌘S)", "View and save call transcript (⌘S)")
                 ) {
-                    showTranscriptSheet = true
+                    activeTab = .transcript
                 }
 
-                topActionChip(
-                    title: t("새로고침", "Refresh"),
-                    systemImage: "arrow.clockwise",
-                    accent: theme.textPrimary,
-                    highlighted: false,
-                    helpText: t("음성 및 오디오 장치 새로고침 (⌘R)", "Refresh voices and audio devices (⌘R)")
-                ) {
-                    coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
-                    coordinator.refreshVoices()
-                }
-
-                topActionChip(
+                topTabChip(
                     title: t("설정", "Settings"),
-                    systemImage: showSettings ? "sidebar.right" : "slider.horizontal.3",
+                    systemImage: "slider.horizontal.3",
                     accent: theme.accentBlue,
-                    highlighted: showSettings,
-                    helpText: t("설정 패널 펼치기/접기 (⌘,)", "Toggle Settings panel (⌘,)")
+                    selected: activeTab == .settings,
+                    helpText: t("음성 · 오디오 · 글씨 크기 · 언어 설정 (⌘,)", "Voice, audio, text size & language settings (⌘,)")
                 ) {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                        showSettings.toggle()
-                    }
+                    activeTab = .settings
                 }
             }
 
             Divider().opacity(0.6)
 
-            // Row 2: Status & Audio Connection Row
+            // Row 2: Live Playback Status & Connection Pill
             HStack(spacing: 8) {
                 HStack(spacing: 7) {
                     if coordinator.status.isSpeaking {
@@ -185,8 +176,8 @@ struct MainView: View {
                 Spacer(minLength: 6)
 
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                        showSettings.toggle()
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        activeTab = (activeTab == .settings) ? .speak : .settings
                     }
                 } label: {
                     HStack(spacing: 5) {
@@ -198,64 +189,62 @@ struct MainView: View {
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        Image(systemName: showSettings ? "chevron.right" : "chevron.left")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(theme.textSecondary)
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4.5)
                     .background(
                         Capsule()
-                            .fill(showSettings ? theme.accentBlue.opacity(0.18) : theme.controlFill)
+                            .fill(activeTab == .settings ? theme.accentBlue.opacity(0.18) : theme.controlFill)
                     )
                     .overlay(
                         Capsule()
                             .strokeBorder(
-                                showSettings ? theme.accentBlue.opacity(0.55) : theme.strongBorder,
+                                activeTab == .settings ? theme.accentBlue.opacity(0.55) : theme.strongBorder,
                                 lineWidth: 1
                             )
                     )
                 }
                 .buttonStyle(.plain)
-                .help("\(coordinator.connectionStatusTitle) — 클릭하여 설정 펼치기/접기 (⌘,)")
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("오디오 연결 상태: \(coordinator.connectionStatusTitle). 설정 패널 전환")
+                .help("\(coordinator.connectionStatusTitle) — 클릭하여 오디오 설정으로 이동 (⌘,)")
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 9)
-        .padding(.bottom, 9)
+        .padding(.vertical, 9)
         .background(theme.barBg)
     }
 
-    private func topActionChip(
+    private func topTabChip(
         title: String,
         systemImage: String,
         accent: Color,
-        highlighted: Bool,
+        selected: Bool,
         helpText: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                action()
+            }
+        } label: {
             HStack(spacing: 4) {
                 Image(systemName: systemImage)
                     .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(highlighted ? Color.white : accent)
+                    .foregroundStyle(selected ? Color.white : accent)
                 Text(title)
                     .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(highlighted ? Color.white : theme.textPrimary)
+                    .foregroundStyle(selected ? Color.white : theme.textPrimary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, 6.5)
             .padding(.horizontal, 4)
             .background(
                 RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                    .fill(highlighted ? accent : theme.controlFill)
+                    .fill(selected ? accent : theme.controlFill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                    .strokeBorder(highlighted ? accent : theme.strongBorder, lineWidth: 1)
+                    .strokeBorder(selected ? accent : theme.strongBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -279,7 +268,7 @@ struct MainView: View {
         }
     }
 
-    // MARK: - Main Workspace (Compact Messenger Column)
+    // MARK: - Tab 1: Speak Workspace
 
     private var leftWorkspaceColumn: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -313,15 +302,14 @@ struct MainView: View {
                         ? t("\(charCount)자 · \(chunkCount)구간", "\(charCount) chars · \(chunkCount) parts")
                         : t("\(charCount)자", "\(charCount) chars")
                 )
-                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(theme.textPrimary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(theme.controlFill))
+                .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                .foregroundStyle(theme.textPrimary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(theme.controlFill))
 
                 Spacer()
 
-                // Quick inline font-size stepper (가- / 가+ or A- / A+)
                 HStack(spacing: 2) {
                     Button {
                         coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: -1)
@@ -400,7 +388,6 @@ struct MainView: View {
                             )
                     )
                     .accessibilityLabel("음성으로 읽을 한국어 또는 영어 문장 입력 영역")
-                    .accessibilityHint("문장을 입력하거나 붙여 넣은 뒤 Command+Return으로 읽기를 시작할 수 있습니다.")
 
                 if coordinator.inputText.isEmpty {
                     Text(t("한국어 또는 영어 문장을 입력하세요.\n(입력 문장은 저장·전송되지 않습니다)", "Type or paste Korean or English text here.\n(Typed text is never stored or uploaded.)"))
@@ -448,7 +435,6 @@ struct MainView: View {
         .buttonStyle(.plain)
     }
 
-    /// 1-click saved quick phrases strip right in the main view for rapid live-call replies.
     private var quickPhraseStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -492,7 +478,6 @@ struct MainView: View {
         let isEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
 
         return VStack(alignment: .leading, spacing: 8) {
-            // Full-width messenger-style primary Send/Speak button
             Button {
                 coordinator.speakInputImmediately()
             } label: {
@@ -525,9 +510,7 @@ struct MainView: View {
             }
             .buttonStyle(.plain)
             .disabled(isEmpty)
-            .accessibilityLabel(isCallMode ? "통화로 즉시 읽기" : "읽기 시작")
 
-            // Compact 2-up secondary buttons
             HStack(spacing: 8) {
                 secondaryActionButton(
                     title: t("내 스피커 미리 듣기", "Local Preview"),
@@ -537,7 +520,6 @@ struct MainView: View {
                 ) {
                     coordinator.previewInputLocally()
                 }
-                .accessibilityLabel(t("내 스피커로 미리 듣기", "Preview on local speaker"))
 
                 secondaryActionButton(
                     title: t("대기열 추가", "Add to Queue"),
@@ -547,7 +529,6 @@ struct MainView: View {
                 ) {
                     coordinator.enqueueInput()
                 }
-                .accessibilityLabel(t("재생 대기열에 문장 추가", "Add text to queue"))
             }
 
             HStack(spacing: 7) {
@@ -579,7 +560,6 @@ struct MainView: View {
                 }
             }
 
-            // High-visibility real-time signal bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
@@ -683,76 +663,35 @@ struct MainView: View {
         .disabled(disabled)
     }
 
-    // MARK: - Expandable Settings Inspector Pane
+    // MARK: - Tab 4: Settings View (Same 390x640 Window)
 
-    private var settingsInspectorPane: some View {
-        VStack(spacing: 0) {
-            HStack {
-                HStack(spacing: 7) {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(theme.accentBlue)
-                    Text("설정")
-                        .font(.system(size: 14.5, weight: .bold))
-                        .foregroundStyle(theme.textPrimary)
-                }
-                Spacer()
-                Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                        showSettings = false
+    private var settingsTabContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                displaySettingsCard
+                voiceSettingsCard
+                AudioRoutingPanel(coordinator: coordinator, showSetupGuide: $showSetupGuide)
+                QuickPhrasesPanel(
+                    coordinator: coordinator,
+                    onSaveCurrentInput: {
+                        draftPhraseText = coordinator.inputText
+                        showAddPhraseSheet = true
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("접기")
-                            .font(.system(size: 12, weight: .semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .bold))
-                    }
-                    .foregroundStyle(theme.textPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(theme.controlFill))
-                    .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
+                )
+
+                HStack {
+                    Spacer()
+                    Text("CallSpeak · 개발자 김태범 (All Rights Reserved)")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(theme.textMuted)
+                    Spacer()
                 }
-                .buttonStyle(.plain)
-                .help("설정 패널 접기 (⌘,)")
-                .accessibilityLabel("설정 패널 접기")
+                .padding(.top, 4)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .background(theme.barBg)
-
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    displaySettingsCard
-                    voiceSettingsCard
-                    AudioRoutingPanel(coordinator: coordinator, showSetupGuide: $showSetupGuide)
-                    QuickPhrasesPanel(
-                        coordinator: coordinator,
-                        onSaveCurrentInput: {
-                            draftPhraseText = coordinator.inputText
-                            showAddPhraseSheet = true
-                        }
-                    )
-
-                    HStack {
-                        Spacer()
-                        Text("CallSpeak · 개발자 김태범 (All Rights Reserved)")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(theme.textMuted)
-                        Spacer()
-                    }
-                    .padding(.top, 4)
-                }
-                .padding(16)
-            }
+            .padding(12)
         }
         .background(theme.windowBg)
     }
-
-    // MARK: - Display & Text Size Settings Card
 
     private var displaySettingsCard: some View {
         AppleCard(title: t("화면 · 언어 · 글씨 크기", "Display, Language & Text Size"), systemImage: "textformat.size", badgeColor: .indigo) {
@@ -771,7 +710,6 @@ struct MainView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("앱 언어 선택")
 
                 Divider()
 
@@ -795,7 +733,6 @@ struct MainView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("글씨 크기 선택")
 
                 Text(t("단축키 ⌘+ / ⌘- / ⌘0 또는 입력창 위 '가-' / '가+' 버튼으로도 바로 조절할 수 있습니다.", "Use ⌘+ / ⌘- / ⌘0 or the A- / A+ buttons above the editor."))
                     .font(.system(size: 12))
@@ -805,10 +742,8 @@ struct MainView: View {
         }
     }
 
-    // MARK: - Voice Settings Card
-
     private var voiceSettingsCard: some View {
-        AppleCard(title: "음성 및 읽기 설정", systemImage: "person.wave.2.fill", badgeColor: .blue) {
+        AppleCard(title: t("음성 및 읽기 설정", "Voice & Speech"), systemImage: "person.wave.2.fill", badgeColor: .blue) {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("언어 필터", selection: $coordinator.settings.voiceFilter) {
                     ForEach(VoiceLanguageFilter.allCases) { filter in
@@ -817,23 +752,21 @@ struct MainView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("음성 언어 필터")
 
                 Picker("설치된 음성", selection: Binding(
                     get: { coordinator.settings.selectedVoiceIdentifier ?? "" },
                     set: { coordinator.settings.selectedVoiceIdentifier = $0.isEmpty ? nil : $0 }
                 )) {
                     if coordinator.filteredVoices.isEmpty {
-                        Text("표시할 설치된 음성이 없습니다").tag("")
+                        Text(t("표시할 설치된 음성이 없습니다", "No installed voices")).tag("")
                     } else {
                         ForEach(coordinator.filteredVoices) { voice in
                             Text(voice.displayTitle).tag(voice.id)
                         }
                     }
                 }
-                .accessibilityLabel("사용할 음성 선택")
 
-                Toggle("특수효과(Novelty) 음성 포함", isOn: $coordinator.settings.showNoveltyVoices)
+                Toggle(t("특수효과(Novelty) 음성 포함", "Include Novelty voices"), isOn: $coordinator.settings.showNoveltyVoices)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(theme.textPrimary)
                     .toggleStyle(.switch)
@@ -845,7 +778,7 @@ struct MainView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("읽기 속도")
+                        Text(t("읽기 속도", "Speech Rate"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
                         Spacer()
@@ -857,12 +790,11 @@ struct MainView: View {
                             .background(Capsule().fill(theme.controlFill))
                     }
                     Slider(value: $coordinator.settings.rate, in: 0.25...0.72)
-                        .accessibilityLabel("읽기 속도 조절")
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("TTS 음량")
+                        Text(t("TTS 음량", "TTS Volume"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
                         Spacer()
@@ -874,7 +806,6 @@ struct MainView: View {
                             .background(Capsule().fill(theme.controlFill))
                     }
                     Slider(value: $coordinator.settings.ttsVolume, in: 0.0...1.0)
-                        .accessibilityLabel("TTS 출력 음량 조절")
                 }
             }
         }
@@ -897,7 +828,7 @@ struct MainView: View {
             if case .highQualityInstalled = coordinator.koreanVoiceAvailability {
                 EmptyView()
             } else {
-                Button("macOS 음성 추가 방법 보기") {
+                Button(t("macOS 음성 추가 방법 보기", "How to add macOS voices")) {
                     showSetupGuide = true
                 }
                 .buttonStyle(.link)

@@ -2,6 +2,15 @@ import AppKit
 import MacTTSCore
 import SwiftUI
 
+enum AppTab: String, CaseIterable, Identifiable {
+    case speak
+    case dial
+    case transcript
+    case settings
+
+    var id: String { rawValue }
+}
+
 final class AppTerminationDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
 
@@ -19,18 +28,14 @@ struct MacTTSDesktopApp: App {
     @NSApplicationDelegateAdaptor(AppTerminationDelegate.self) private var appDelegate
     @StateObject private var coordinator = TTSCoordinator()
     @State private var showSetupGuide = false
-    @State private var showSettings = false
-    @State private var showDialSheet = false
-    @State private var showTranscriptSheet = false
+    @State private var activeTab: AppTab = .speak
 
     var body: some Scene {
         WindowGroup("CallSpeak") {
             MainView(
                 coordinator: coordinator,
                 showSetupGuide: $showSetupGuide,
-                showSettings: $showSettings,
-                showDialSheet: $showDialSheet,
-                showTranscriptSheet: $showTranscriptSheet
+                activeTab: $activeTab
             )
             .onAppear {
                 appDelegate.onTerminate = { [weak coordinator] in
@@ -43,19 +48,13 @@ struct MacTTSDesktopApp: App {
                 SetupGuideSheet(coordinator: coordinator)
                     .frame(minWidth: 720, minHeight: 580)
             }
-            .sheet(isPresented: $showDialSheet) {
-                QuickDialSheet(coordinator: coordinator)
-            }
-            .sheet(isPresented: $showTranscriptSheet) {
-                CallTranscriptSheet(coordinator: coordinator)
-            }
         }
         .windowToolbarStyle(.unified)
         .defaultSize(width: 390, height: 640)
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button(showSettings ? "설정 패널 접기" : "설정 패널 펼치기") {
-                    showSettings.toggle()
+                Button(activeTab == .settings ? "말하기 화면으로" : "설정 화면 열기") {
+                    activeTab = (activeTab == .settings) ? .speak : .settings
                 }
                 .keyboardShortcut(",", modifiers: [.command])
 
@@ -115,6 +114,7 @@ struct MacTTSDesktopApp: App {
 
                 Button("오디오 장치 새로고침") {
                     coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
+                    coordinator.refreshVoices()
                 }
                 .keyboardShortcut("r", modifiers: [.command])
 
@@ -123,13 +123,13 @@ struct MacTTSDesktopApp: App {
                 }
                 .keyboardShortcut("/", modifiers: [.command, .shift])
 
-                Button("iPhone 연동 전화 걸기…") {
-                    showDialSheet = true
+                Button("iPhone 연동 전화 걸기") {
+                    activeTab = (activeTab == .dial) ? .speak : .dial
                 }
                 .keyboardShortcut("d", modifiers: [.command])
 
-                Button("통화 내용 텍스트 저장…") {
-                    showTranscriptSheet = true
+                Button("통화 내용 기록 보기·저장") {
+                    activeTab = (activeTab == .transcript) ? .speak : .transcript
                 }
                 .keyboardShortcut("s", modifiers: [.command])
             }
