@@ -80,7 +80,7 @@ struct CallTranscriptSheet: View {
                                         .background(Capsule().fill(theme.controlFill))
                                 }
                                 Text(entry.text)
-                                    .font(.system(size: 13.5))
+                                    .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize)))
                                     .foregroundStyle(theme.textPrimary)
                                     .textSelection(.enabled)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -137,8 +137,8 @@ struct CallTranscriptSheet: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(20)
-        .frame(width: 560, height: 480)
+        .padding(16)
+        .frame(width: 390, height: 480)
         .background(theme.windowBg)
     }
 
