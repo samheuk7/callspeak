@@ -109,7 +109,7 @@ struct MainView: View {
 
     private var statusHeaderBar: some View {
         VStack(spacing: 8) {
-            // Row 1: 4 Equal Tabs (말하기 · 전화 · 기록 · 설정)
+            // Row 1: 3 Spacious Tabs (말하기 · 기록 · 설정)
             HStack(spacing: 6) {
                 topTabChip(
                     title: t("말하기", "Speak"),
@@ -119,16 +119,6 @@ struct MainView: View {
                     helpText: t("문장 입력 및 음성 읽기 화면", "Text-to-speech composer")
                 ) {
                     activeTab = .speak
-                }
-
-                topTabChip(
-                    title: t("전화", "Dial"),
-                    systemImage: "phone.fill",
-                    accent: Color(red: 0.12, green: 0.66, blue: 0.28),
-                    selected: activeTab == .dial,
-                    helpText: t("iPhone 연동 전화 걸기 화면 (⌘D)", "Dial via iPhone Continuity (⌘D)")
-                ) {
-                    activeTab = .dial
                 }
 
                 topTabChip(
@@ -479,38 +469,72 @@ struct MainView: View {
         let isEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
 
         return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                coordinator.speakInputImmediately()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
-                        .font(.system(size: 14, weight: .bold))
-                    Text(isCallMode ? t("통화로 읽기", "Speak to Call") : t("읽기 시작", "Speak"))
-                        .font(.system(size: 14.5, weight: .bold))
-                    KeycapBadge(label: "⌘↩", onAccent: true)
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10.5)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(
-                            isEmpty
-                                ? AnyShapeStyle(Color(red: 0.0, green: 0.42, blue: 0.88).opacity(0.52))
-                                : AnyShapeStyle(
-                                    LinearGradient(
-                                        colors: isCallMode
-                                            ? [Color(red: 0.0, green: 0.42, blue: 0.94), Color(red: 0.0, green: 0.56, blue: 0.70)]
-                                            : [Color(red: 0.0, green: 0.42, blue: 0.92), Color(red: 0.05, green: 0.50, blue: 0.98)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
+            // 2-column primary row: [ 통화로 읽기 ⌘↩ ] | [ 전화 걸기 ⌘D ]
+            HStack(spacing: 8) {
+                Button {
+                    coordinator.speakInputImmediately()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
+                            .font(.system(size: 13.5, weight: .bold))
+                        Text(isCallMode ? t("통화로 읽기", "Speak") : t("읽기 시작", "Speak"))
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                        KeycapBadge(label: "⌘↩", onAccent: true)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(
+                                isEmpty
+                                    ? AnyShapeStyle(Color(red: 0.0, green: 0.42, blue: 0.88).opacity(0.52))
+                                    : AnyShapeStyle(
+                                        LinearGradient(
+                                            colors: isCallMode
+                                                ? [Color(red: 0.0, green: 0.42, blue: 0.94), Color(red: 0.0, green: 0.56, blue: 0.70)]
+                                                : [Color(red: 0.0, green: 0.42, blue: 0.92), Color(red: 0.05, green: 0.50, blue: 0.98)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
                                     )
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isEmpty)
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        activeTab = .dial
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "phone.fill")
+                            .font(.system(size: 13.5, weight: .bold))
+                        Text(t("전화 걸기", "Dial"))
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                        KeycapBadge(label: "⌘D", onAccent: true)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(red: 0.10, green: 0.66, blue: 0.28), Color(red: 0.08, green: 0.56, blue: 0.24)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
                                 )
-                        )
-                )
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(t("iPhone 연동 전화 걸기 화면으로 전환 (⌘D)", "Switch to iPhone Dial screen (⌘D)"))
             }
-            .buttonStyle(.plain)
-            .disabled(isEmpty)
 
             HStack(spacing: 8) {
                 secondaryActionButton(
