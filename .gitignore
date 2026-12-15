@@ -1,10 +1,18 @@
-# SwiftPM & Build Artifacts
+# SwiftPM & macOS Build Artifacts
 .build/
 build/
 .swiftpm/
 *.xcodeproj
 *.xcworkspace
 xcuserdata/
+
+# Python & Desktop Build Artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+venv/
 
 # macOS Metadata
 .DS_Store

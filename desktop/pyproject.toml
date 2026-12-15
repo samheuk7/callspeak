@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "callspeak"
+version = "1.0.0"
+description = "Offline TTS desktop app for phone and video calls with virtual microphone routing (Windows, Linux, macOS)"
+readme = "../README.md"
+license = { text = "MIT" }
+authors = [{ name = "김태범 (TaeBeom Kim)" }]
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6.0",
+    "sounddevice>=0.4.6",
+    "numpy>=1.26.0",
+]
+
+[project.scripts]
+callspeak = "callspeak.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["callspeak*"]
