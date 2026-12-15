@@ -4,8 +4,8 @@ from collections import deque
 import platform
 import threading
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, Signal, QObject
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, QUrl, Signal, QObject
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -256,6 +256,10 @@ class CallSpeakWindow(QMainWindow):
         self.conn_pill = QLabel("연결 확인 중…", objectName="StatusPill")
         top_layout.addWidget(self.conn_pill)
 
+        self.dial_btn = QPushButton("전화 걸기", objectName="PillButton")
+        self.dial_btn.clicked.connect(self.open_quick_dial)
+        top_layout.addWidget(self.dial_btn)
+
         self.refresh_btn = QPushButton("새로고침", objectName="PillButton")
         self.refresh_btn.clicked.connect(self.refresh_devices_and_voices)
         top_layout.addWidget(self.refresh_btn)
@@ -505,6 +509,17 @@ class CallSpeakWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+."), self, activated=self.stop_speaking)
         QShortcut(QKeySequence("Ctrl+R"), self, activated=self.refresh_devices_and_voices)
         QShortcut(QKeySequence("Ctrl+,"), self, activated=self.toggle_settings_drawer)
+        QShortcut(QKeySequence("Ctrl+D"), self, activated=self.open_quick_dial)
+
+    def open_quick_dial(self) -> None:
+        raw, ok = QInputDialog.getText(self, "전화 걸기", "전화번호 입력 (예: 010-1234-5678):")
+        if not ok:
+            return
+        cleaned = "".join(ch for idx, ch in enumerate(raw.strip()) if ch in "0123456789*#" or (ch == "+" and idx == 0))
+        if len(cleaned) < 2:
+            QMessageBox.warning(self, __app_name__, "올바른 전화번호를 입력해 주세요.")
+            return
+        QDesktopServices.openUrl(QUrl(f"tel:{cleaned}"))
 
     def toggle_settings_drawer(self) -> None:
         self._settings_expanded = not self._settings_expanded

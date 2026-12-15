@@ -3,8 +3,11 @@ import MacTTSCore
 import SwiftUI
 
 struct AudioRoutingPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var coordinator: TTSCoordinator
     @Binding var showSetupGuide: Bool
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     var body: some View {
         AppleCard(title: "오디오 출력 및 통화 연결", systemImage: "phone.connection.fill", badgeColor: .teal) {
@@ -20,7 +23,7 @@ struct AudioRoutingPanel: View {
 
                 Text(coordinator.settings.outputMode.summary)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if coordinator.settings.outputMode.sendsToCall {
@@ -28,7 +31,7 @@ struct AudioRoutingPanel: View {
                         HStack {
                             Text("통화 전달 출력 장치 (가상 마이크)")
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.textPrimary)
                             Spacer()
                             if !coordinator.hasVirtualAudioDevice {
                                 Button("BlackHole 2ch 설치 안내") {
@@ -56,7 +59,7 @@ struct AudioRoutingPanel: View {
 
                     Toggle("통화 전달 시 내게도 들려주기 (모니터링)", isOn: $coordinator.settings.enableMonitoring)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textPrimary)
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .accessibilityLabel("통화 전달 시 로컬 스피커 모니터링 켜기")
@@ -66,7 +69,7 @@ struct AudioRoutingPanel: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(coordinator.settings.outputMode.sendsToCall ? "모니터링 스피커 / 헤드폰" : "로컬 출력 스피커 / 헤드폰")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
                         Picker("모니터링 장치", selection: Binding(
                             get: { coordinator.settings.selectedMonitorDeviceUID ?? "" },
                             set: { coordinator.settings.selectedMonitorDeviceUID = $0.isEmpty ? nil : $0 }
@@ -86,7 +89,7 @@ struct AudioRoutingPanel: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("실제 마이크 입력 (루프 방지를 위해 가상 장치 제외)")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
 
                         Picker("실제 마이크", selection: Binding(
                             get: { coordinator.settings.selectedMicDeviceUID ?? "" },
@@ -106,14 +109,14 @@ struct AudioRoutingPanel: View {
                             HStack {
                                 Text("실제 마이크 음량")
                                     .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(theme.textPrimary)
                                 Spacer()
                                 Text("\(Int(round(coordinator.settings.micVolume * 100)))%")
                                     .font(.system(size: 12, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(theme.textPrimary)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(Capsule().fill(Color.primary.opacity(0.11)))
+                                    .background(Capsule().fill(theme.controlFill))
                             }
                             Slider(value: $coordinator.settings.micVolume, in: 0.0...1.5)
                                 .accessibilityLabel("실제 마이크 혼합 음량")
@@ -137,14 +140,14 @@ struct AudioRoutingPanel: View {
 
                             Text(permissionLabel)
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.primary.opacity(0.80))
+                                .foregroundStyle(theme.textSecondary)
                         }
                     }
                 }
 
                 // High-contrast Signal Meters
                 VStack(alignment: .leading, spacing: 7) {
-                    signalMeterRow(title: "TTS 신호", level: coordinator.ttsLevel, color: .accentColor)
+                    signalMeterRow(title: "TTS 신호", level: coordinator.ttsLevel, color: theme.accentBlue)
                     if coordinator.settings.outputMode == .callMixedWithMic {
                         signalMeterRow(title: "마이크 신호", level: coordinator.micLevel, color: .green)
                     }
@@ -175,13 +178,13 @@ struct AudioRoutingPanel: View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary.opacity(0.85))
+                .foregroundStyle(theme.textPrimary)
                 .frame(width: 68, alignment: .leading)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.16))
+                        .fill(theme.meterTrack)
                     Capsule()
                         .fill(color)
                         .frame(width: max(0, geo.size.width * CGFloat(min(1.0, level))))
@@ -197,18 +200,18 @@ struct AudioRoutingPanel: View {
     private func alertBox(text: String, isError: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: isError ? "hand.raised.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(isError ? .red : .orange)
+                .foregroundStyle(isError ? theme.dangerText : .orange)
             Text(text)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((isError ? Color.red : Color.orange).opacity(0.16))
+        .background((isError ? Color.red : Color.orange).opacity(theme.isLight ? 0.12 : 0.18))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((isError ? Color.red : Color.orange).opacity(0.40), lineWidth: 1)
+                .strokeBorder((isError ? Color.red : Color.orange).opacity(0.42), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

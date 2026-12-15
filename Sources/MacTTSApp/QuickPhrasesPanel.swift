@@ -2,11 +2,14 @@ import MacTTSCore
 import SwiftUI
 
 struct QuickPhrasesPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var coordinator: TTSCoordinator
     var onSaveCurrentInput: () -> Void
 
     @State private var editingPhrase: QuickPhrase?
     @State private var showNewPhraseSheet = false
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     var body: some View {
         AppleCard(
@@ -25,7 +28,7 @@ struct QuickPhrasesPanel: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4.5)
-                    .background(Capsule().fill(Color.accentColor))
+                    .background(Capsule().fill(theme.accentBlue))
                     .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
@@ -35,24 +38,24 @@ struct QuickPhrasesPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("등록한 문장만 로컬에 보관되며, 메인 창 상단 칩과 ⌘1~9 단축키로 즉시 읽을 수 있습니다.")
                     .font(.system(size: 12))
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if coordinator.quickPhrases.isEmpty {
                     VStack(spacing: 6) {
                         Image(systemName: "text.bubble.fill")
                             .font(.system(size: 20))
-                            .foregroundStyle(.primary.opacity(0.55))
+                            .foregroundStyle(theme.textMuted)
                         Text("등록된 자주 쓰는 문장이 없습니다")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary.opacity(0.80))
+                            .foregroundStyle(theme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(Color.primary.opacity(0.07))
+                    .background(theme.controlFill)
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
+                            .strokeBorder(theme.border, lineWidth: 1)
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
@@ -65,18 +68,18 @@ struct QuickPhrasesPanel: View {
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 2.5)
-                                        .background(Color.accentColor)
+                                        .background(theme.accentBlue)
                                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(phrase.title)
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(theme.textPrimary)
                                         .lineLimit(1)
                                     Text(phrase.text)
                                         .font(.system(size: 12))
-                                        .foregroundStyle(.primary.opacity(0.78))
+                                        .foregroundStyle(theme.textSecondary)
                                         .lineLimit(1)
                                 }
 
@@ -88,7 +91,7 @@ struct QuickPhrasesPanel: View {
                                     Image(systemName: "play.fill")
                                         .font(.system(size: 11, weight: .bold))
                                         .frame(width: 26, height: 26)
-                                        .background(Circle().fill(Color.accentColor))
+                                        .background(Circle().fill(theme.accentBlue))
                                         .foregroundStyle(.white)
                                 }
                                 .buttonStyle(.plain)
@@ -101,8 +104,8 @@ struct QuickPhrasesPanel: View {
                                     Image(systemName: "text.badge.plus")
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .frame(width: 26, height: 26)
-                                        .background(Circle().fill(Color.primary.opacity(0.12)))
-                                        .foregroundStyle(.primary)
+                                        .background(Circle().fill(theme.controlFill))
+                                        .foregroundStyle(theme.textPrimary)
                                 }
                                 .buttonStyle(.plain)
                                 .help("대기열에 추가")
@@ -113,7 +116,7 @@ struct QuickPhrasesPanel: View {
                                 } label: {
                                     Image(systemName: "pencil")
                                         .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(.primary.opacity(0.80))
+                                        .foregroundStyle(theme.textSecondary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 편집")
@@ -123,17 +126,17 @@ struct QuickPhrasesPanel: View {
                                 } label: {
                                     Image(systemName: "trash.fill")
                                         .font(.system(size: 12))
-                                        .foregroundStyle(.red)
+                                        .foregroundStyle(theme.dangerText)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 삭제")
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .background(Color.primary.opacity(0.08))
+                            .background(theme.controlFill)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                                    .strokeBorder(theme.border, lineWidth: 1)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
@@ -167,6 +170,7 @@ struct QuickPhrasesPanel: View {
 }
 
 struct QuickPhraseEditorSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     let existing: QuickPhrase?
@@ -189,9 +193,11 @@ struct QuickPhraseEditorSheet: View {
     }
 
     var body: some View {
+        let theme = AppTheme(colorScheme: colorScheme)
         VStack(alignment: .leading, spacing: 14) {
             Text(existing == nil ? "자주 쓰는 문장 등록" : "자주 쓰는 문장 편집")
                 .font(.title3.weight(.bold))
+                .foregroundStyle(theme.textPrimary)
 
             TextField("제목 (예: 잠시만 기다려 주세요)", text: $title)
                 .textFieldStyle(.roundedBorder)
@@ -199,17 +205,18 @@ struct QuickPhraseEditorSheet: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("읽을 문장")
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.textPrimary)
                 TextEditor(text: $text)
                     .font(.body)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 100)
                     .padding(8)
-                    .background(Color(nsColor: .textBackgroundColor))
+                    .background(theme.editorBg)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
+                            .strokeBorder(theme.strongBorder, lineWidth: 1)
                     )
             }
 
@@ -238,5 +245,6 @@ struct QuickPhraseEditorSheet: View {
         }
         .padding(20)
         .frame(width: 440)
+        .background(theme.windowBg)
     }
 }

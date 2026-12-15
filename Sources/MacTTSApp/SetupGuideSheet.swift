@@ -3,9 +3,12 @@ import MacTTSCore
 import SwiftUI
 
 struct SetupGuideSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var coordinator: TTSCoordinator
     @State private var selectedTab = 0
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +47,8 @@ struct SetupGuideSheet: View {
                 .padding(20)
             }
         }
+        .foregroundStyle(theme.textPrimary)
+        .background(theme.windowBg)
     }
 
     private var koreanVoiceGuide: some View {

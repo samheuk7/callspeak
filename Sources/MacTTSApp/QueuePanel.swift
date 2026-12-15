@@ -2,7 +2,10 @@ import MacTTSCore
 import SwiftUI
 
 struct QueuePanel: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var coordinator: TTSCoordinator
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     var body: some View {
         let isEmpty = coordinator.activeItem == nil && coordinator.queue.isEmpty
@@ -11,20 +14,20 @@ struct QueuePanel: View {
             HStack(spacing: 8) {
                 Image(systemName: "text.line.first.and.arrowtriangle.forward")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("재생 대기열")
                     .font(.system(size: 13.5, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("\(coordinator.queue.count)")
                     .font(.system(size: 12, weight: .bold).monospacedDigit())
-                    .foregroundStyle(coordinator.queue.isEmpty ? Color.primary : Color.white)
+                    .foregroundStyle(coordinator.queue.isEmpty ? theme.textPrimary : Color.white)
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 2)
                     .background(
                         Capsule().fill(
                             coordinator.queue.isEmpty
-                                ? Color.primary.opacity(0.12)
-                                : Color.accentColor
+                                ? theme.controlFill
+                                : theme.accentBlue
                         )
                     )
 
@@ -33,14 +36,14 @@ struct QueuePanel: View {
                 if isEmpty {
                     Text("⌘⇧↩ 로 예약")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary.opacity(0.70))
+                        .foregroundStyle(theme.textMuted)
                 } else {
                     Button(role: .destructive) {
                         coordinator.cancelAllAndClearQueue()
                     } label: {
                         Text("모두 비우기")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(theme.dangerText)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("재생 대기열 전체 취소 및 정지")
@@ -58,20 +61,20 @@ struct QueuePanel: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(current.shortPreview)
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(theme.textPrimary)
                                         .lineLimit(1)
                                     Text("재생 중 · \(current.outputMode.shortTitle)")
                                         .font(.system(size: 11.5, weight: .medium))
-                                        .foregroundStyle(.primary.opacity(0.75))
+                                        .foregroundStyle(theme.textSecondary)
                                 }
                                 Spacer()
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .background(Color.green.opacity(0.15))
+                            .background(Color.green.opacity(theme.isLight ? 0.12 : 0.18))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.green.opacity(0.35), lineWidth: 1)
+                                    .strokeBorder(Color.green.opacity(0.38), lineWidth: 1)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
@@ -80,16 +83,16 @@ struct QueuePanel: View {
                             HStack(spacing: 9) {
                                 Text("\(idx + 1)")
                                     .font(.system(size: 12, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(theme.textPrimary)
                                     .frame(width: 20)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.shortPreview)
                                         .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(theme.textPrimary)
                                         .lineLimit(1)
                                     Text("대기 · \(item.outputMode.shortTitle)")
                                         .font(.system(size: 11.5))
-                                        .foregroundStyle(.primary.opacity(0.72))
+                                        .foregroundStyle(theme.textSecondary)
                                 }
                                 Spacer()
                                 Button {
@@ -97,17 +100,17 @@ struct QueuePanel: View {
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .font(.system(size: 14))
-                                        .foregroundStyle(.primary.opacity(0.65))
+                                        .foregroundStyle(theme.textMuted)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("대기열 항목 \(idx + 1) 삭제")
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(Color.primary.opacity(0.08))
+                            .background(theme.controlFill)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                                    .strokeBorder(theme.border, lineWidth: 1)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
@@ -120,12 +123,12 @@ struct QueuePanel: View {
         .padding(.vertical, isEmpty ? 12 : 13)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(0.06), radius: 5, x: 0, y: 1)
+                .fill(theme.cardBg)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 5, x: 0, y: 1)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                .strokeBorder(theme.border, lineWidth: 1)
         )
     }
 }

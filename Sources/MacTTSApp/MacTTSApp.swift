@@ -20,13 +20,15 @@ struct MacTTSDesktopApp: App {
     @StateObject private var coordinator = TTSCoordinator()
     @State private var showSetupGuide = false
     @State private var showSettings = false
+    @State private var showDialSheet = false
 
     var body: some Scene {
         WindowGroup("CallSpeak") {
             MainView(
                 coordinator: coordinator,
                 showSetupGuide: $showSetupGuide,
-                showSettings: $showSettings
+                showSettings: $showSettings,
+                showDialSheet: $showDialSheet
             )
             .onAppear {
                 appDelegate.onTerminate = { [weak coordinator] in
@@ -38,6 +40,9 @@ struct MacTTSDesktopApp: App {
             .sheet(isPresented: $showSetupGuide) {
                 SetupGuideSheet(coordinator: coordinator)
                     .frame(minWidth: 720, minHeight: 580)
+            }
+            .sheet(isPresented: $showDialSheet) {
+                QuickDialSheet(coordinator: coordinator)
             }
         }
         .windowToolbarStyle(.unified)
@@ -112,6 +117,11 @@ struct MacTTSDesktopApp: App {
                     showSetupGuide = true
                 }
                 .keyboardShortcut("/", modifiers: [.command, .shift])
+
+                Button("iPhone 연동 전화 걸기…") {
+                    showDialSheet = true
+                }
+                .keyboardShortcut("d", modifiers: [.command])
             }
 
             CommandMenu("자주 쓰는 문장") {

@@ -4,9 +4,12 @@ import MacTTSCore
 import SwiftUI
 
 struct MainView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     @ObservedObject var coordinator: TTSCoordinator
     @Binding var showSetupGuide: Bool
     @Binding var showSettings: Bool
+    @Binding var showDialSheet: Bool
 
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
@@ -14,6 +17,10 @@ struct MainView: View {
     @FocusState private var isEditorFocused: Bool
 
     private let settingsPanelWidth: CGFloat = 420
+
+    private var theme: AppTheme {
+        AppTheme(colorScheme: colorScheme)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,7 +31,7 @@ struct MainView: View {
             HStack(spacing: 0) {
                 leftWorkspaceColumn
                     .frame(minWidth: 540, maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(nsColor: .windowBackgroundColor))
+                    .background(theme.windowBg)
 
                 if showSettings {
                     Divider()
@@ -35,6 +42,7 @@ struct MainView: View {
                 }
             }
         }
+        .foregroundStyle(theme.textPrimary)
         .frame(minWidth: showSettings ? 540 + settingsPanelWidth : 540, minHeight: 620)
         .background(WindowAccessor { window in
             if hostWindow !== window {
@@ -55,6 +63,14 @@ struct MainView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showDialSheet = true
+                } label: {
+                    Label("전화 걸기", systemImage: "phone.fill")
+                }
+                .help("iPhone 연동으로 전화번호를 입력해 바로 전화를 겁니다 (⌘D)")
+                .accessibilityLabel("iPhone 연동 전화 걸기")
+
                 Button {
                     coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
                     coordinator.refreshVoices()
@@ -116,7 +132,7 @@ struct MainView: View {
                 }
                 Text(coordinator.status.label)
                     .font(.system(size: 13.5, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
@@ -135,22 +151,22 @@ struct MainView: View {
                         .frame(width: 8.5, height: 8.5)
                     Text(coordinator.connectionStatusTitle)
                         .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
                     Image(systemName: showSettings ? "chevron.right" : "chevron.left")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.primary.opacity(0.75))
+                        .foregroundStyle(theme.textSecondary)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
                     Capsule()
-                        .fill(showSettings ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.10))
+                        .fill(showSettings ? theme.accentBlue.opacity(0.18) : theme.controlFill)
                 )
                 .overlay(
                     Capsule()
                         .strokeBorder(
-                            showSettings ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.24),
+                            showSettings ? theme.accentBlue.opacity(0.55) : theme.strongBorder,
                             lineWidth: 1
                         )
                 )
@@ -162,7 +178,7 @@ struct MainView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 11)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(theme.barBg)
     }
 
     // MARK: - Main Workspace (Single Column)
@@ -190,16 +206,16 @@ struct MainView: View {
             HStack(spacing: 8) {
                 Text("읽을 문장")
                     .font(.system(size: 14 + uiDelta * 0.5, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
 
                 let charCount = coordinator.inputText.count
                 let chunkCount = TextChunker.split(coordinator.inputText).count
                 Text(chunkCount > 1 ? "\(charCount)자 · \(chunkCount)구간" : "\(charCount)자")
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .foregroundStyle(theme.textPrimary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2.5)
-                    .background(Capsule().fill(Color.primary.opacity(0.11)))
+                    .background(Capsule().fill(theme.controlFill))
 
                 Spacer()
 
@@ -210,7 +226,7 @@ struct MainView: View {
                     } label: {
                         Text("가-")
                             .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(coordinator.settings.textSize == .small ? Color.primary.opacity(0.35) : Color.primary)
+                            .foregroundStyle(coordinator.settings.textSize == .small ? theme.textDisabled : theme.textPrimary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)
                     }
@@ -225,7 +241,7 @@ struct MainView: View {
                     } label: {
                         Text("가+")
                             .font(.system(size: 12.5, weight: .bold))
-                            .foregroundStyle(coordinator.settings.textSize == .extraLarge ? Color.primary.opacity(0.35) : Color.primary)
+                            .foregroundStyle(coordinator.settings.textSize == .extraLarge ? theme.textDisabled : theme.textPrimary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)
                     }
@@ -233,8 +249,8 @@ struct MainView: View {
                     .disabled(coordinator.settings.textSize == .extraLarge)
                     .help("글씨 크게 (⌘+)")
                 }
-                .background(Capsule().fill(Color.primary.opacity(0.10)))
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1))
+                .background(Capsule().fill(theme.controlFill))
+                .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
 
                 composerActionButton(title: "붙여 넣기", systemImage: "doc.on.clipboard", disabled: false) {
                     if let pasted = NSPasteboard.general.string(forType: .string) {
@@ -262,18 +278,18 @@ struct MainView: View {
                 TextEditor(text: $coordinator.inputText)
                     .focused($isEditorFocused)
                     .font(.system(size: editorSize, weight: .regular))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                     .lineSpacing(4)
                     .scrollContentBackground(.hidden)
                     .padding(12)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(nsColor: .textBackgroundColor))
+                            .fill(theme.editorBg)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
-                                isEditorFocused ? Color.accentColor : Color.primary.opacity(0.24),
+                                isEditorFocused ? theme.accentBlue : theme.strongBorder,
                                 lineWidth: isEditorFocused ? 2 : 1
                             )
                     )
@@ -284,7 +300,7 @@ struct MainView: View {
                     Text("여기에 한국어 또는 영어 문장을 입력하세요.\n입력한 문장은 개인정보 보호를 위해 저장되거나 외부로 전송되지 않습니다.")
                         .font(.system(size: max(14, editorSize - 1), weight: .medium))
                         .lineSpacing(4)
-                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                        .foregroundStyle(theme.textMuted)
                         .padding(.horizontal, 17)
                         .padding(.vertical, 14)
                         .allowsHitTesting(false)
@@ -295,12 +311,12 @@ struct MainView: View {
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
+                .fill(theme.cardBg)
+                .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 8, x: 0, y: 2)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                .strokeBorder(theme.border, lineWidth: 1)
         )
     }
 
@@ -317,11 +333,11 @@ struct MainView: View {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
             }
-            .foregroundStyle(disabled ? Color.primary.opacity(0.42) : Color.primary)
+            .foregroundStyle(disabled ? theme.textDisabled : theme.textPrimary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4.5)
-            .background(Capsule().fill(Color.primary.opacity(disabled ? 0.05 : 0.11)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(disabled ? 0.10 : 0.22), lineWidth: 1))
+            .background(Capsule().fill(disabled ? theme.controlFillDisabled : theme.controlFill))
+            .overlay(Capsule().strokeBorder(disabled ? theme.border : theme.strongBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -338,23 +354,23 @@ struct MainView: View {
                             if let slot = phrase.shortcutSlot {
                                 Text("⌘\(slot)")
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(theme.accentBlue)
                             }
                             Text(phrase.title)
                                 .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.textPrimary)
                                 .lineLimit(1)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6.5)
                         .background(
                             Capsule()
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                                .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)
+                                .fill(theme.cardBg)
+                                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.2), radius: 3, x: 0, y: 1)
                         )
                         .overlay(
                             Capsule()
-                                .strokeBorder(Color.primary.opacity(0.22), lineWidth: 1)
+                                .strokeBorder(theme.strongBorder, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -388,12 +404,12 @@ struct MainView: View {
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(
                                 isEmpty
-                                    ? AnyShapeStyle(Color(red: 0.0, green: 0.45, blue: 0.92).opacity(0.50))
+                                    ? AnyShapeStyle(Color(red: 0.0, green: 0.42, blue: 0.88).opacity(0.52))
                                     : AnyShapeStyle(
                                         LinearGradient(
                                             colors: isCallMode
-                                                ? [Color(red: 0.0, green: 0.44, blue: 0.96), Color(red: 0.0, green: 0.58, blue: 0.72)]
-                                                : [Color(red: 0.0, green: 0.45, blue: 0.95), Color(red: 0.05, green: 0.52, blue: 1.0)],
+                                                ? [Color(red: 0.0, green: 0.42, blue: 0.94), Color(red: 0.0, green: 0.56, blue: 0.70)]
+                                                : [Color(red: 0.0, green: 0.42, blue: 0.92), Color(red: 0.05, green: 0.50, blue: 0.98)],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
                                         )
@@ -430,7 +446,7 @@ struct MainView: View {
                 transportButton(
                     title: coordinator.status.isPaused ? "이어 읽기" : "일시 정지",
                     systemImage: coordinator.status.isPaused ? "play.fill" : "pause.fill",
-                    tint: .primary,
+                    isDanger: false,
                     disabled: !coordinator.status.isSpeaking && !coordinator.status.isPaused
                 ) {
                     coordinator.togglePauseResume()
@@ -439,7 +455,7 @@ struct MainView: View {
                 transportButton(
                     title: "정지",
                     systemImage: "stop.fill",
-                    tint: .red,
+                    isDanger: true,
                     disabled: !coordinator.status.isActive
                 ) {
                     coordinator.stopSpeakingKeepQueue()
@@ -448,7 +464,7 @@ struct MainView: View {
                 transportButton(
                     title: "전체 취소",
                     systemImage: "xmark.circle.fill",
-                    tint: .red,
+                    isDanger: true,
                     disabled: !coordinator.status.isActive && coordinator.queue.isEmpty
                 ) {
                     coordinator.cancelAllAndClearQueue()
@@ -459,11 +475,11 @@ struct MainView: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.16))
+                        .fill(theme.meterTrack)
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.78, blue: 0.55)],
+                                colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.74, blue: 0.52)],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
@@ -478,12 +494,12 @@ struct MainView: View {
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(0.08), radius: 6, x: 0, y: 2)
+                .fill(theme.cardBg)
+                .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 6, x: 0, y: 2)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                .strokeBorder(theme.border, lineWidth: 1)
         )
     }
 
@@ -501,16 +517,16 @@ struct MainView: View {
                 Text(title)
                     .font(.system(size: 13.5, weight: .semibold))
             }
-            .foregroundStyle(disabled ? Color.primary.opacity(0.45) : Color.primary)
+            .foregroundStyle(disabled ? theme.textDisabled : theme.textPrimary)
             .padding(.horizontal, 13)
             .padding(.vertical, 11)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(disabled ? 0.05 : 0.11))
+                    .fill(disabled ? theme.controlFillDisabled : theme.controlFill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(disabled ? 0.12 : 0.24), lineWidth: 1)
+                    .strokeBorder(disabled ? theme.border : theme.strongBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -521,7 +537,7 @@ struct MainView: View {
     private func transportButton(
         title: String,
         systemImage: String,
-        tint: Color,
+        isDanger: Bool,
         disabled: Bool,
         action: @escaping () -> Void
     ) -> some View {
@@ -532,23 +548,23 @@ struct MainView: View {
                 Text(title)
                     .font(.system(size: 12.5, weight: .semibold))
             }
-            .foregroundStyle(disabled ? Color.primary.opacity(0.45) : tint)
+            .foregroundStyle(disabled ? theme.textDisabled : (isDanger ? theme.dangerText : theme.textPrimary))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(
                         disabled
-                            ? Color.primary.opacity(0.05)
-                            : (tint == .red ? Color.red.opacity(0.16) : Color.primary.opacity(0.11))
+                            ? theme.controlFillDisabled
+                            : (isDanger ? Color.red.opacity(theme.isLight ? 0.12 : 0.20) : theme.controlFill)
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(
                         disabled
-                            ? Color.primary.opacity(0.12)
-                            : (tint == .red ? Color.red.opacity(0.38) : Color.primary.opacity(0.22)),
+                            ? theme.border
+                            : (isDanger ? Color.red.opacity(0.40) : theme.strongBorder),
                         lineWidth: 1
                     )
             )
@@ -565,10 +581,10 @@ struct MainView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(theme.accentBlue)
                     Text("설정")
                         .font(.system(size: 14.5, weight: .bold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textPrimary)
                 }
                 Spacer()
                 Button {
@@ -582,11 +598,11 @@ struct MainView: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10.5, weight: .bold))
                     }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.primary.opacity(0.11)))
-                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1))
+                    .background(Capsule().fill(theme.controlFill))
+                    .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .help("설정 패널 접기 (⌘,)")
@@ -594,7 +610,7 @@ struct MainView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(theme.barBg)
 
             Divider()
 
@@ -615,7 +631,7 @@ struct MainView: View {
                         Spacer()
                         Text("CallSpeak · 개발자 김태범 (MIT Open Source)")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.primary.opacity(0.70))
+                            .foregroundStyle(theme.textMuted)
                         Spacer()
                     }
                     .padding(.top, 4)
@@ -623,7 +639,7 @@ struct MainView: View {
                 .padding(16)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(theme.windowBg)
     }
 
     // MARK: - Display & Text Size Settings Card
@@ -634,14 +650,14 @@ struct MainView: View {
                 HStack {
                     Text("입력창 글씨 크기")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer()
                     Text("\(Int(coordinator.settings.textSize.editorFontSize))pt · \(coordinator.settings.textSize.title)")
                         .font(.system(size: 12, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
-                        .background(Capsule().fill(Color.primary.opacity(0.11)))
+                        .background(Capsule().fill(theme.controlFill))
                 }
 
                 Picker("글씨 크기", selection: $coordinator.settings.textSize) {
@@ -655,7 +671,7 @@ struct MainView: View {
 
                 Text("단축키 ⌘+ / ⌘- / ⌘0 또는 입력창 위 '가-' / '가+' 버튼으로도 바로 조절할 수 있습니다.")
                     .font(.system(size: 12))
-                    .foregroundStyle(.primary.opacity(0.78))
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -691,7 +707,7 @@ struct MainView: View {
 
                 Toggle("특수효과(Novelty) 음성 포함", isOn: $coordinator.settings.showNoveltyVoices)
                     .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
                     .toggleStyle(.switch)
                     .controlSize(.small)
 
@@ -703,14 +719,14 @@ struct MainView: View {
                     HStack {
                         Text("읽기 속도")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
                         Spacer()
                         Text(String(format: "%.2fx", normalizedSpeedMultiplier(coordinator.settings.rate)))
                             .font(.system(size: 12, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2.5)
-                            .background(Capsule().fill(Color.primary.opacity(0.11)))
+                            .background(Capsule().fill(theme.controlFill))
                     }
                     Slider(value: $coordinator.settings.rate, in: 0.25...0.72)
                         .accessibilityLabel("읽기 속도 조절")
@@ -720,14 +736,14 @@ struct MainView: View {
                     HStack {
                         Text("TTS 음량")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
                         Spacer()
                         Text("\(Int(round(coordinator.settings.ttsVolume * 100)))%")
                             .font(.system(size: 12, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.textPrimary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2.5)
-                            .background(Capsule().fill(Color.primary.opacity(0.11)))
+                            .background(Capsule().fill(theme.controlFill))
                     }
                     Slider(value: $coordinator.settings.ttsVolume, in: 0.0...1.0)
                         .accessibilityLabel("TTS 출력 음량 조절")
@@ -743,11 +759,11 @@ struct MainView: View {
                     .foregroundStyle(koreanBannerColor)
                 Text(coordinator.koreanVoiceAvailability.title)
                     .font(.system(size: 12.5, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textPrimary)
             }
             Text(coordinator.koreanVoiceAvailability.detail)
                 .font(.system(size: 12))
-                .foregroundStyle(.primary.opacity(0.85))
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if case .highQualityInstalled = coordinator.koreanVoiceAvailability {
@@ -762,10 +778,10 @@ struct MainView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(koreanBannerColor.opacity(0.14))
+        .background(koreanBannerColor.opacity(theme.isLight ? 0.11 : 0.18))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(koreanBannerColor.opacity(0.35), lineWidth: 1)
+                .strokeBorder(koreanBannerColor.opacity(0.38), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -786,13 +802,13 @@ struct MainView: View {
 
     private var statusColor: Color {
         switch coordinator.status {
-        case .idle: return .accentColor
+        case .idle: return theme.accentBlue
         case .preparing: return .blue
         case .speaking: return .green
         case .paused: return .orange
         case .completed: return .teal
         case .deviceInterrupted: return .orange
-        case .error: return .red
+        case .error: return theme.dangerText
         }
     }
 

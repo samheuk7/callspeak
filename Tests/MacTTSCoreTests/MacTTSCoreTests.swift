@@ -12,6 +12,13 @@ final class MacTTSCoreTests: XCTestCase {
         XCTAssertTrue(TextChunker.split("   \n\t  ").isEmpty)
     }
 
+    func testPhoneDialerSanitizesAndBuildsTelURL() {
+        XCTAssertEqual(PhoneDialer.sanitize("010-1234-5678"), "01012345678")
+        XCTAssertEqual(PhoneDialer.sanitize("+82 10-9876-5432"), "+821098765432")
+        XCTAssertEqual(PhoneDialer.dialURL(for: "010 1234 5678")?.absoluteString, "tel://01012345678")
+        XCTAssertNil(PhoneDialer.dialURL(for: "abc"))
+    }
+
     func testLongKoreanAndEnglishTextSplitsSafely() {
         let longText = """
         안녕하세요. Intel MacBook Pro에서 동작하는 범용 통화 지원 TTS 앱 테스트입니다. 긴 문장을 입력했을 때도 멈추지 않고 자연스럽게 구간별로 분할되어 재생되어야 합니다.

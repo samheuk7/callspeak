@@ -86,6 +86,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 | `Command + .` | `Ctrl + .` | 즉시 정지 |
 | `Command + Shift + .` | — | 대기열 전체 취소 및 정지 |
 | `Command + ,` | `Ctrl + ,` | 설정 패널 펼치기 / 접기 |
+| `Command + D` | `Ctrl + D` | 전화번호 입력 후 바로 전화 걸기 (iPhone 연동 / `tel://`) |
+| `Command + +` / `-` / `0` | — | 입력창 글씨 크기 키우기 / 줄이기 / 기본값 |
 | `Command + R` | `Ctrl + R` | 음성 및 오디오 장치 새로고침 |
 | `Command + 1` ~ `9` | — | 저장된 자주 쓰는 문장 1~9번 즉시 읽기 |
 
