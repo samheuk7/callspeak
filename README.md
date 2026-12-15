@@ -1,14 +1,14 @@
 # CallSpeak — 청각장애인을 위한 범용 통화 지원 오픈소스 음성 읽기 앱 (macOS · Windows · Linux)
 
 > **개발 취지**  
-> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑만으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록 지원하기 위해** **김태범(TaeBeom Kim)** 이 무료 **오픈소스**로 개발을 시작한 접근성 도구입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 확장하여 지원합니다.  
-> *CallSpeak is a free, offline, open-source accessibility TTS app started by TaeBeom Kim to help deaf and hard-of-hearing people communicate smoothly on phone and video calls—originally created with first-class **Intel Mac (`x86_64`)** support, and now expanded across Apple Silicon macOS, Windows, and Linux.*
+> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑만으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록 지원하기 위해** **김태범(TaeBeom Kim)** 이 개발을 시작한 공개 소스 접근성 프로젝트입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 확장하여 지원합니다. *(사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*  
+> *CallSpeak is an offline, source-available accessibility TTS project started by TaeBeom Kim to help deaf and hard-of-hearing people communicate smoothly on phone and video calls—originally created with first-class **Intel Mac (`x86_64`)** support, and now expanded across Apple Silicon macOS, Windows, and Linux. (Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
 
 **macOS, Windows, Linux**에서 사용자가 입력하거나 붙여 넣은 한국어·영어 문장을 OS 기본 오프라인 음성 합성으로 자연스럽게 읽고, **내 스피커 미리 듣기** 또는 **가상 마이크를 통한 통화 앱 음성 전달**을 지원하는 Apple UI 스타일 데스크톱 앱입니다.
 
 - **개발자**: 김태범 (TaeBeom Kim)
 - **GitHub**: https://github.com/samheuk7/callspeak
-- **라이선스**: [MIT License](LICENSE) (누구나 자유롭게 사용·수정·공유 가능)
+- **라이선스**: [LICENSE](LICENSE) (개발자 **김태범**의 사전 허가를 받은 후 사용·수정·공유 가능 / All Rights Reserved)
 
 ---
 
@@ -87,6 +87,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 | `Command + Shift + .` | — | 대기열 전체 취소 및 정지 |
 | `Command + ,` | `Ctrl + ,` | 설정 패널 펼치기 / 접기 |
 | `Command + D` | `Ctrl + D` | 전화번호 입력 후 바로 전화 걸기 (iPhone 연동 / `tel://`) |
+| `Command + S` | `Ctrl + S` | 통화 종료 후 발화 내용 텍스트(`.txt`) 파일로 저장 |
 | `Command + +` / `-` / `0` | — | 입력창 글씨 크기 키우기 / 줄이기 / 기본값 |
 | `Command + R` | `Ctrl + R` | 음성 및 오디오 장치 새로고침 |
 | `Command + 1` ~ `9` | — | 저장된 자주 쓰는 문장 1~9번 즉시 읽기 |
@@ -125,4 +126,4 @@ python3 -m unittest discover -s desktop/tests -v
 ## 개발자 및 라이선스
 
 - **개발자**: 김태범 (TaeBeom Kim)
-- **라이선스**: [MIT License](LICENSE)
+- **라이선스**: [LICENSE](LICENSE) — 개발자 사전 허가 후 사용·수정·공유 가능 (All Rights Reserved — Prior Permission Required)

@@ -21,6 +21,7 @@ struct MacTTSDesktopApp: App {
     @State private var showSetupGuide = false
     @State private var showSettings = false
     @State private var showDialSheet = false
+    @State private var showTranscriptSheet = false
 
     var body: some Scene {
         WindowGroup("CallSpeak") {
@@ -28,7 +29,8 @@ struct MacTTSDesktopApp: App {
                 coordinator: coordinator,
                 showSetupGuide: $showSetupGuide,
                 showSettings: $showSettings,
-                showDialSheet: $showDialSheet
+                showDialSheet: $showDialSheet,
+                showTranscriptSheet: $showTranscriptSheet
             )
             .onAppear {
                 appDelegate.onTerminate = { [weak coordinator] in
@@ -43,6 +45,9 @@ struct MacTTSDesktopApp: App {
             }
             .sheet(isPresented: $showDialSheet) {
                 QuickDialSheet(coordinator: coordinator)
+            }
+            .sheet(isPresented: $showTranscriptSheet) {
+                CallTranscriptSheet(coordinator: coordinator)
             }
         }
         .windowToolbarStyle(.unified)
@@ -122,6 +127,11 @@ struct MacTTSDesktopApp: App {
                     showDialSheet = true
                 }
                 .keyboardShortcut("d", modifiers: [.command])
+
+                Button("통화 내용 텍스트 저장…") {
+                    showTranscriptSheet = true
+                }
+                .keyboardShortcut("s", modifiers: [.command])
             }
 
             CommandMenu("자주 쓰는 문장") {

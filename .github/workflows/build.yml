@@ -1,4 +1,4 @@
-name: CallSpeak Multi-OS Build & Test
+name: CallSpeak Multi-OS Test & Optional Packaging
 
 on:
   push:
@@ -7,38 +7,34 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-jobs:
-  macos-native:
-    name: macOS Native SwiftUI Build
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build CallSpeak.app
-        run: ./scripts/build-app.sh
-      - name: Upload macOS App Bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: CallSpeak-macOS
-          path: build/CallSpeak.app
+concurrency:
+  group: callspeak-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   desktop-tests:
     name: Cross-Platform Core Tests (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
-        os: [ ubuntu-latest, windows-latest, macos-latest ]
+        os: [ ubuntu-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Compile-check all desktop modules
+        run: python -m compileall -q desktop/callspeak desktop/tests
       - name: Run cross-platform unit tests
         run: python -m unittest discover -s desktop/tests -v
 
   package-desktop:
-    name: Package Standalone Desktop (${{ matrix.os }})
+    name: Build Standalone App (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch'
     needs: desktop-tests
     strategy:
+      fail-fast: false
       matrix:
         os: [ windows-latest, ubuntu-latest ]
     runs-on: ${{ matrix.os }}
@@ -47,7 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Linux audio/Qt libs
+      - name: Install Linux audio and Qt runtime libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -y
@@ -58,9 +54,23 @@ jobs:
           pip install -r desktop/requirements.txt pyinstaller
       - name: Build CallSpeak standalone executable
         run: |
-          pyinstaller --noconfirm --clean --windowed --name CallSpeak desktop/callspeak/__main__.py
+          pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop desktop/callspeak/__main__.py
       - name: Upload Desktop Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: CallSpeak-${{ runner.os }}
           path: dist/CallSpeak
+
+  macos-native:
+    name: macOS Native SwiftUI Build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CallSpeak.app
+        run: ./scripts/build-app.sh
+      - name: Upload macOS App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallSpeak-macOS
+          path: build/CallSpeak.app

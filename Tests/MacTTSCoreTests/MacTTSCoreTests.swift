@@ -19,6 +19,20 @@ final class MacTTSCoreTests: XCTestCase {
         XCTAssertNil(PhoneDialer.dialURL(for: "abc"))
     }
 
+    func testCallTranscriptFormattingIncludesEntriesAndFilename() {
+        let entries = [
+            CallTranscriptEntry(text: "안녕하세요. 통화 테스트입니다.", outputMode: .callTTSOnly),
+            CallTranscriptEntry(text: "잠시만 기다려 주세요.", outputMode: .callTTSOnly)
+        ]
+        let formatted = CallTranscriptFormatter.formatPlainText(entries: entries)
+        XCTAssertTrue(formatted.contains("CallSpeak 통화 발화 기록"))
+        XCTAssertTrue(formatted.contains("총 발화 수: 2건"))
+        XCTAssertTrue(formatted.contains("안녕하세요. 통화 테스트입니다."))
+        XCTAssertTrue(formatted.contains("잠시만 기다려 주세요."))
+        let filename = CallTranscriptFormatter.defaultFilename()
+        XCTAssertTrue(filename.hasPrefix("CallSpeak_통화기록_") && filename.hasSuffix(".txt"))
+    }
+
     func testLongKoreanAndEnglishTextSplitsSafely() {
         let longText = """
         안녕하세요. Intel MacBook Pro에서 동작하는 범용 통화 지원 TTS 앱 테스트입니다. 긴 문장을 입력했을 때도 멈추지 않고 자연스럽게 구간별로 분할되어 재생되어야 합니다.

@@ -10,6 +10,7 @@ struct MainView: View {
     @Binding var showSetupGuide: Bool
     @Binding var showSettings: Bool
     @Binding var showDialSheet: Bool
+    @Binding var showTranscriptSheet: Bool
 
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
@@ -70,6 +71,19 @@ struct MainView: View {
                 }
                 .help("iPhone 연동으로 전화번호를 입력해 바로 전화를 겁니다 (⌘D)")
                 .accessibilityLabel("iPhone 연동 전화 걸기")
+
+                Button {
+                    showTranscriptSheet = true
+                } label: {
+                    Label(
+                        coordinator.sessionTranscript.isEmpty
+                            ? "기록 저장"
+                            : "기록 저장 (\(coordinator.sessionTranscript.count))",
+                        systemImage: "doc.text.fill"
+                    )
+                }
+                .help("통화 중 읽은 내용을 확인하고 텍스트(.txt) 파일로 저장합니다 (⌘S)")
+                .accessibilityLabel("통화 내용 텍스트 저장")
 
                 Button {
                     coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
@@ -629,7 +643,7 @@ struct MainView: View {
 
                     HStack {
                         Spacer()
-                        Text("CallSpeak · 개발자 김태범 (MIT Open Source)")
+                        Text("CallSpeak · 개발자 김태범 (All Rights Reserved)")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(theme.textMuted)
                         Spacer()

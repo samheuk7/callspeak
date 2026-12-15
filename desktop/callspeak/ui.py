@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -35,6 +36,7 @@ from .feedback_guard import FeedbackGuard
 from .linux_virtual_mic import LinuxVirtualMicManager
 from .models import AppSettings, AudioDeviceInfo, OutputMode, QuickPhrase, VoiceInfo
 from .settings_store import SettingsStore
+from .transcript import TranscriptEntry, default_transcript_filename, format_transcript_text
 from .tts_engine import OfflineTTSEngine
 
 APPLE_QSS = """
@@ -221,6 +223,7 @@ class CallSpeakWindow(QMainWindow):
         self.devices: list[AudioDeviceInfo] = []
         self.voices: list[VoiceInfo] = []
         self.queue: deque[tuple[str, OutputMode]] = deque()
+        self.session_transcript: list[TranscriptEntry] = []
         self._is_playing = False
         self._is_paused = False
         self._settings_expanded = False
@@ -259,6 +262,10 @@ class CallSpeakWindow(QMainWindow):
         self.dial_btn = QPushButton("전화 걸기", objectName="PillButton")
         self.dial_btn.clicked.connect(self.open_quick_dial)
         top_layout.addWidget(self.dial_btn)
+
+        self.save_log_btn = QPushButton("기록 저장", objectName="PillButton")
+        self.save_log_btn.clicked.connect(self.save_session_transcript)
+        top_layout.addWidget(self.save_log_btn)
 
         self.refresh_btn = QPushButton("새로고침", objectName="PillButton")
         self.refresh_btn.clicked.connect(self.refresh_devices_and_voices)
@@ -510,6 +517,34 @@ class CallSpeakWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+R"), self, activated=self.refresh_devices_and_voices)
         QShortcut(QKeySequence("Ctrl+,"), self, activated=self.toggle_settings_drawer)
         QShortcut(QKeySequence("Ctrl+D"), self, activated=self.open_quick_dial)
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_session_transcript)
+
+    def save_session_transcript(self) -> None:
+        if not self.session_transcript:
+            QMessageBox.information(self, __app_name__, "저장할 통화 발화 기록이 아직 없습니다.")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "통화 내용 텍스트 저장",
+            default_transcript_filename(),
+            "Text Files (*.txt);;All Files (*)",
+        )
+        if not path:
+            return
+        try:
+            content = format_transcript_text(self.session_transcript)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            reply = QMessageBox.question(
+                self,
+                __app_name__,
+                f"통화 내용을 저장했습니다.\n({path})\n\n다음 통화를 위해 현재 기록을 비울까요?",
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                self.session_transcript.clear()
+                self.save_log_btn.setText("기록 저장")
+        except Exception as exc:
+            QMessageBox.warning(self, __app_name__, f"저장 실패: {exc}")
 
     def open_quick_dial(self) -> None:
         raw, ok = QInputDialog.getText(self, "전화 걸기", "전화번호 입력 (예: 010-1234-5678):")
@@ -714,6 +749,8 @@ class CallSpeakWindow(QMainWindow):
             return
 
         gen = self.router.next_generation()
+        self.session_transcript.append(TranscriptEntry(text=text, output_mode=mode))
+        self.save_log_btn.setText(f"기록 저장 ({len(self.session_transcript)})")
         self._is_playing = True
         self._is_paused = False
         self.pause_btn.setText("일시 정지")

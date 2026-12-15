@@ -14,6 +14,7 @@ from callspeak.chunker import TextChunker
 from callspeak.feedback_guard import FeedbackGuard
 from callspeak.models import AppSettings, AudioDeviceInfo, OutputMode, QuickPhrase
 from callspeak.settings_store import SettingsStore
+from callspeak.transcript import TranscriptEntry, default_transcript_filename, format_transcript_text
 
 
 class CallSpeakCrossPlatformCoreTests(unittest.TestCase):
@@ -126,6 +127,19 @@ class CallSpeakCrossPlatformCoreTests(unittest.TestCase):
             loaded_phrases = store.load_quick_phrases()
             self.assertEqual(len(loaded_phrases), 1)
             self.assertEqual(loaded_phrases[0].title, "인사")
+
+    def test_transcript_formatting_and_default_filename(self) -> None:
+        entries = [
+            TranscriptEntry(text="안녕하세요. 통화 테스트입니다.", output_mode=OutputMode.CALL_TTS_ONLY),
+            TranscriptEntry(text="잠시만 기다려 주세요.", output_mode=OutputMode.CALL_TTS_ONLY),
+        ]
+        rendered = format_transcript_text(entries)
+        self.assertIn("CallSpeak 통화 발화 기록", rendered)
+        self.assertIn("총 발화 수: 2건", rendered)
+        self.assertIn("안녕하세요. 통화 테스트입니다.", rendered)
+        self.assertIn("잠시만 기다려 주세요.", rendered)
+        fname = default_transcript_filename()
+        self.assertTrue(fname.startswith("CallSpeak_통화기록_") and fname.endswith(".txt"))
 
 
 if __name__ == "__main__":

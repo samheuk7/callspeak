@@ -11,6 +11,9 @@ public final class TTSCoordinator: ObservableObject {
     @Published public private(set) var status: PlaybackStatus = .idle
     @Published public private(set) var queue: [QueueItem] = []
     @Published public private(set) var activeItem: QueueItem?
+    /// In-memory-only transcript of spoken utterances for the current session.
+    /// Never persisted automatically; only written when the user explicitly exports/saves.
+    @Published public private(set) var sessionTranscript: [CallTranscriptEntry] = []
     @Published public private(set) var ttsLevel: Float = 0
     @Published public private(set) var micLevel: Float = 0
     @Published public private(set) var isMicBridgeRunning: Bool = false
@@ -365,6 +368,14 @@ public final class TTSCoordinator: ObservableObject {
         queue.removeAll { $0.id == id }
     }
 
+    public func clearSessionTranscript() {
+        sessionTranscript.removeAll()
+    }
+
+    public func formattedTranscriptText(exportedAt: Date = Date()) -> String {
+        CallTranscriptFormatter.formatPlainText(entries: sessionTranscript, exportedAt: exportedAt)
+    }
+
     public func stopAllImmediately(clearQueue: Bool = true) {
         if clearQueue {
             queue.removeAll()
@@ -477,6 +488,13 @@ public final class TTSCoordinator: ObservableObject {
         }
 
         activeItem = item
+        sessionTranscript.append(
+            CallTranscriptEntry(
+                timestamp: Date(),
+                text: item.text,
+                outputMode: item.outputMode
+            )
+        )
         status = .preparing
         synthesisEngine.speak(
             chunks: chunks,

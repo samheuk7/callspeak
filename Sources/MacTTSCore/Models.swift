@@ -329,6 +329,60 @@ public struct QueueItem: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct CallTranscriptEntry: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let timestamp: Date
+    public let text: String
+    public let outputMode: OutputMode
+
+    public init(
+        id: UUID = UUID(),
+        timestamp: Date = Date(),
+        text: String,
+        outputMode: OutputMode
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.text = text
+        self.outputMode = outputMode
+    }
+}
+
+public enum CallTranscriptFormatter {
+    public static func formatPlainText(entries: [CallTranscriptEntry], exportedAt: Date = Date()) -> String {
+        let headerFmt = DateFormatter()
+        headerFmt.locale = Locale(identifier: "ko_KR")
+        headerFmt.dateFormat = "yyyy-MM-dd HH:mm:ss"
+
+        let timeFmt = DateFormatter()
+        timeFmt.locale = Locale(identifier: "ko_KR")
+        timeFmt.dateFormat = "HH:mm:ss"
+
+        var lines: [String] = [
+            "========================================",
+            "CallSpeak 통화 발화 기록",
+            "저장 시각: \(headerFmt.string(from: exportedAt))",
+            "총 발화 수: \(entries.count)건",
+            "========================================",
+            ""
+        ]
+
+        for entry in entries {
+            lines.append("[\(timeFmt.string(from: entry.timestamp))] (\(entry.outputMode.title))")
+            lines.append(entry.text)
+            lines.append("")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    public static func defaultFilename(date: Date = Date()) -> String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd_HHmmss"
+        return "CallSpeak_통화기록_\(fmt.string(from: date)).txt"
+    }
+}
+
 public struct FeedbackGuardResult: Equatable, Sendable {
     public let isBlocked: Bool
     public let blockingReason: String?
