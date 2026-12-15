@@ -14,7 +14,9 @@ struct QuickDialView: View {
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var lang: AppLanguage { coordinator.settings.appLanguage }
-    private var editorSize: CGFloat { CGFloat(coordinator.settings.textSize.editorFontSize) }
+    private var dialInputSize: CGFloat {
+        min(18, max(13.5, CGFloat(coordinator.settings.textSize.editorFontSize) - 1.5))
+    }
 
     private func t(_ ko: String, _ en: String) -> String {
         L10n.t(ko, en, lang: lang)
@@ -29,20 +31,20 @@ struct QuickDialView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                // Number Input Card
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
+                // Compact Dial Card
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(Color(red: 0.12, green: 0.68, blue: 0.28))
-                                .frame(width: 24, height: 24)
+                                .frame(width: 22, height: 22)
                             Image(systemName: "phone.fill")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(.white)
                         }
                         Text(t("iPhone 연동 전화 걸기", "Dial via iPhone"))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(theme.textPrimary)
                         Spacer()
                         if !phoneNumber.isEmpty {
@@ -50,24 +52,24 @@ struct QuickDialView: View {
                                 phoneNumber = ""
                             } label: {
                                 Text(t("지우기", "Clear"))
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(theme.textPrimary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
                                     .background(Capsule().fill(theme.controlFill))
                             }
                             .buttonStyle(.plain)
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         TextField(
                             t("전화번호 입력 (예: 010-1234-5678)", "Enter number (e.g. 010-1234-5678)"),
                             text: $phoneNumber
                         )
                         .focused($isNumberFocused)
                         .textFieldStyle(.plain)
-                        .font(.system(size: max(20, editorSize + 3), weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(size: dialInputSize, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(theme.textPrimary)
                         .onSubmit {
                             placeCall()
@@ -79,43 +81,43 @@ struct QuickDialView: View {
                                 phoneNumber.removeLast()
                             } label: {
                                 Image(systemName: "delete.left.fill")
-                                    .font(.system(size: 17))
+                                    .font(.system(size: 14))
                                     .foregroundStyle(theme.textSecondary)
                             }
                             .buttonStyle(.plain)
                             .help(t("한 글자 지우기", "Delete last digit"))
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 9)
                     .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(theme.editorBg)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .strokeBorder(isNumberFocused ? theme.accentBlue : theme.strongBorder, lineWidth: isNumberFocused ? 2 : 1)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(isNumberFocused ? theme.accentBlue : theme.strongBorder, lineWidth: isNumberFocused ? 1.5 : 1)
                     )
 
-                    // Keypad
-                    VStack(spacing: 8) {
+                    // Sleek Compact Keypad
+                    VStack(spacing: 6) {
                         ForEach(keypadRows, id: \.self) { row in
-                            HStack(spacing: 8) {
+                            HStack(spacing: 6) {
                                 ForEach(row, id: \.self) { digit in
                                     Button {
                                         phoneNumber.append(digit)
                                     } label: {
                                         Text(digit)
-                                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                                            .font(.system(size: 17, weight: .semibold, design: .rounded))
                                             .foregroundStyle(theme.textPrimary)
                                             .frame(maxWidth: .infinity)
-                                            .frame(height: 50)
+                                            .frame(height: 38)
                                             .background(
-                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                     .fill(theme.controlFill)
                                             )
                                             .overlay(
-                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                     .strokeBorder(theme.strongBorder, lineWidth: 1)
                                             )
                                     }
@@ -129,28 +131,28 @@ struct QuickDialView: View {
                     Button {
                         placeCall()
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6) {
                             Image(systemName: "phone.fill")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: 13, weight: .bold))
                             Text(t("전화 걸기 (iPhone 연동)", "Call via iPhone"))
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: 13.5, weight: .bold))
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 9.5)
                         .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(canDial ? Color(red: 0.12, green: 0.68, blue: 0.28) : Color(red: 0.12, green: 0.68, blue: 0.28).opacity(0.45))
                         )
                     }
                     .buttonStyle(.plain)
                     .disabled(!canDial)
                 }
-                .padding(14)
+                .padding(12)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(theme.cardBg)
-                        .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 6, x: 0, y: 2)
+                        .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 5, x: 0, y: 2)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -158,24 +160,25 @@ struct QuickDialView: View {
                 )
 
                 // Call Routing Tip Card
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     if coordinator.hasVirtualAudioDevice && !coordinator.settings.outputMode.sendsToCall {
                         Toggle(
                             t("발신 시 '통화 전달 (TTS 전용)' 모드로 자동 전환", "Auto-switch to 'Call (TTS Only)' on dial"),
                             isOn: $autoSwitchToCallMode
                         )
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textPrimary)
                         .toggleStyle(.switch)
                         .controlSize(.small)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 7) {
                         Image(systemName: "info.circle.fill")
+                            .font(.system(size: 12))
                             .foregroundStyle(theme.accentBlue)
                         Text(t(
-                            "macOS 사운드 입력을 'BlackHole 2ch'로 두면 통화 연결 즉시 CallSpeak 음성이 전달됩니다.",
-                            "Set macOS Sound Input to 'BlackHole 2ch' to route CallSpeak audio into your call."
+                            "macOS 사운드 입력을 'BlackHole 2ch'로 두면 통화 연결 즉시 음성이 전달됩니다.",
+                            "Set macOS Sound Input to 'BlackHole 2ch' to route audio into your call."
                         ))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(theme.textPrimary)
@@ -188,26 +191,26 @@ struct QuickDialView: View {
                         }
                         .controlSize(.small)
                     }
-                    .padding(10)
+                    .padding(9)
                     .background(Color.blue.opacity(theme.isLight ? 0.11 : 0.18))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .strokeBorder(Color.blue.opacity(0.35), lineWidth: 1)
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
                     if let errorMessage {
                         Text(errorMessage)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(theme.dangerText)
                     }
 
                     Text(t("입력한 전화번호는 개인정보 보호를 위해 저장되지 않습니다.", "Entered numbers are never saved for your privacy."))
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(theme.textMuted)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .padding(12)
+                .padding(11)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(theme.cardBg)
