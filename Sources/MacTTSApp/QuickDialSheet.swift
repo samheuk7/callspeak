@@ -35,6 +35,25 @@ struct QuickDialView: View {
                 // Compact Dial Card
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) {
+                        Button {
+                            onCallPlaced()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text(t("뒤로", "Back"))
+                                    .font(.system(size: 11.5, weight: .bold))
+                            }
+                            .foregroundStyle(theme.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(theme.controlFill))
+                            .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.cancelAction)
+                        .help(t("말하기 화면으로 돌아가기 (Esc)", "Back to Speak screen (Esc)"))
+
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(Color(red: 0.12, green: 0.68, blue: 0.28))
@@ -43,7 +62,7 @@ struct QuickDialView: View {
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(.white)
                         }
-                        Text(t("iPhone 연동 전화 걸기", "Dial via iPhone"))
+                        Text(t("iPhone 연동 전화", "Dial via iPhone"))
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(theme.textPrimary)
                         Spacer()
