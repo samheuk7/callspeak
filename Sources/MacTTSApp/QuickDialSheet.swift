@@ -15,7 +15,6 @@ struct QuickDialSheet: View {
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var lang: AppLanguage { coordinator.settings.appLanguage }
     private var editorSize: CGFloat { CGFloat(coordinator.settings.textSize.editorFontSize) }
-    private var uiDelta: CGFloat { CGFloat(coordinator.settings.textSize.uiDelta) }
 
     private func t(_ ko: String, _ en: String) -> String {
         L10n.t(ko, en, lang: lang)
@@ -29,7 +28,8 @@ struct QuickDialSheet: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
+            // Header
             HStack {
                 HStack(spacing: 8) {
                     ZStack {
@@ -41,7 +41,7 @@ struct QuickDialSheet: View {
                             .foregroundStyle(.white)
                     }
                     Text(t("iPhone 연동 전화 걸기", "Dial via iPhone"))
-                        .font(.system(size: 15 + uiDelta * 0.4, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
                 }
                 Spacer()
@@ -51,7 +51,9 @@ struct QuickDialSheet: View {
                 .keyboardShortcut(.cancelAction)
             }
 
-            // Number Display / Input Field — matches the user's selected editor text size
+            Divider()
+
+            // Number Display / Input Field
             HStack(spacing: 8) {
                 TextField(
                     t("전화번호 입력 (예: 010-1234-5678)", "Enter number (e.g. 010-1234-5678)"),
@@ -59,7 +61,7 @@ struct QuickDialSheet: View {
                 )
                 .focused($isNumberFocused)
                 .textFieldStyle(.plain)
-                .font(.system(size: editorSize, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: max(20, editorSize + 3), weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(theme.textPrimary)
                 .onSubmit {
                     placeCall()
@@ -71,7 +73,7 @@ struct QuickDialSheet: View {
                         phoneNumber.removeLast()
                     } label: {
                         Image(systemName: "delete.left.fill")
-                            .font(.system(size: 15))
+                            .font(.system(size: 17))
                             .foregroundStyle(theme.textSecondary)
                     }
                     .buttonStyle(.plain)
@@ -79,36 +81,36 @@ struct QuickDialSheet: View {
                     .accessibilityLabel(t("한 글자 지우기", "Delete last digit"))
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
             .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(theme.editorBg)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(isNumberFocused ? theme.accentBlue : theme.strongBorder, lineWidth: isNumberFocused ? 2 : 1)
             )
 
-            // Apple-style Dial Keypad
-            VStack(spacing: 7) {
+            // Generous iPhone-style Dial Keypad matching 390x640 window proportions
+            VStack(spacing: 10) {
                 ForEach(keypadRows, id: \.self) { row in
-                    HStack(spacing: 7) {
+                    HStack(spacing: 10) {
                         ForEach(row, id: \.self) { digit in
                             Button {
                                 phoneNumber.append(digit)
                             } label: {
                                 Text(digit)
-                                    .font(.system(size: editorSize + 1, weight: .bold, design: .rounded))
+                                    .font(.system(size: 23, weight: .bold, design: .rounded))
                                     .foregroundStyle(theme.textPrimary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
+                                    .frame(height: 54)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(theme.cardBg)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .strokeBorder(theme.strongBorder, lineWidth: 1)
                                     )
                             }
@@ -118,8 +120,10 @@ struct QuickDialSheet: View {
                 }
             }
 
+            Spacer(minLength: 4)
+
             // Helpful call routing option & Sound Settings shortcut
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 if coordinator.hasVirtualAudioDevice && !coordinator.settings.outputMode.sendsToCall {
                     Toggle(
                         t("발신 시 '통화 전달 (TTS 전용)' 모드로 자동 전환", "Auto-switch to 'Call (TTS Only)' on dial"),
@@ -149,7 +153,7 @@ struct QuickDialSheet: View {
                     }
                     .controlSize(.small)
                 }
-                .padding(10)
+                .padding(11)
                 .background(Color.blue.opacity(theme.isLight ? 0.11 : 0.18))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -170,15 +174,15 @@ struct QuickDialSheet: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "phone.fill")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                     Text(t("전화 걸기 (iPhone 연동)", "Call via iPhone"))
-                        .font(.system(size: 14.5, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10.5)
+                .padding(.vertical, 12)
                 .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(canDial ? Color(red: 0.12, green: 0.68, blue: 0.28) : Color(red: 0.12, green: 0.68, blue: 0.28).opacity(0.45))
                 )
             }
@@ -191,8 +195,8 @@ struct QuickDialSheet: View {
                 .foregroundStyle(theme.textMuted)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
-        .padding(16)
-        .frame(width: 390)
+        .padding(18)
+        .frame(width: 390, height: 640)
         .background(theme.windowBg)
         .onAppear {
             isNumberFocused = true
