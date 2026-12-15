@@ -79,7 +79,8 @@ class AppSettings:
     virtual_output_device_name: str | None = None
     monitor_output_device_name: str | None = None
     microphone_input_device_name: str | None = None
-    font_size: int = 16  # 13, 16, 20, 24
+    font_size: int = 16  # 14, 16, 20, 24
+    app_language: str = "ko"  # "ko" or "en"
 
 
 @dataclass(frozen=True)

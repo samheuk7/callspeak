@@ -162,6 +162,12 @@ public final class TTSCoordinator: ObservableObject {
            voices.contains(where: { $0.id == selected }) {
             return
         }
+        if settings.appLanguage == .english,
+           let preferredEn = voices.first(where: { $0.language == "en-US" && !$0.isNovelty })
+            ?? voices.first(where: { $0.isEnglish && !$0.isNovelty }) {
+            settings.selectedVoiceIdentifier = preferredEn.id
+            return
+        }
         if let preferred = voiceCatalog.preferredDefaultVoice(from: voices) {
             settings.selectedVoiceIdentifier = preferred.id
         }

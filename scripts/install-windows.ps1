@@ -1,42 +1,60 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    CallSpeak One-Step Windows Installer (개발자: 김태범)
+    CallSpeak One-Step Windows Installer (개발자: 김태범 / TaeBeom Kim)
 .DESCRIPTION
-    Installs Python (if missing via winget), sets up CallSpeak in %LOCALAPPDATA%\CallSpeak,
-    installs VB-Cable virtual audio driver automatically (unless -SkipVBCable is set),
-    and creates a Desktop & Start Menu shortcut.
+    Lets the user choose Korean or English at install time, installs Python (via winget if missing),
+    installs CallSpeak, installs VB-Cable virtual audio driver (unless -SkipVBCable is set),
+    and creates Desktop & Start Menu shortcuts.
 #>
 param(
-    [switch]$SkipVBCable
+    [switch]$SkipVBCable,
+    [ValidateSet("", "ko", "en")]
+    [string]$Lang = ""
 )
 
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 $InstallRoot = Join-Path $env:LOCALAPPDATA "CallSpeak"
+$ConfigDir = Join-Path $env:APPDATA "CallSpeak"
 $VenvDir = Join-Path $InstallRoot "venv"
 
 Write-Host "==================================================" -ForegroundColor Cyan
-Write-Host "  CallSpeak Windows 통합 설치기 (개발자: 김태범)" -ForegroundColor Cyan
+Write-Host "  CallSpeak Windows Installer / 통합 설치기" -ForegroundColor Cyan
+Write-Host "  Developer: 김태범 (TaeBeom Kim)" -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host ""
 
-Write-Host "[1/4] Python 3 확인 중..." -ForegroundColor Yellow
+if (-not $Lang) {
+    Write-Host "Select app language / 설치 언어를 선택하세요:"
+    Write-Host "  1) 한국어 (Korean) [Default]"
+    Write-Host "  2) English"
+    $choice = Read-Host "Choice [1/2]"
+    if ($choice -match "^(2|en|english)$") {
+        $Lang = "en"
+    } else {
+        $Lang = "ko"
+    }
+}
+Write-Host "-> Language: $Lang" -ForegroundColor Green
+Write-Host ""
+
+Write-Host "[1/4] Checking Python 3..." -ForegroundColor Yellow
 $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pythonCmd) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-        Write-Host "winget으로 Python 3.12를 설치합니다..."
+        Write-Host "Installing Python 3.12 via winget..."
         winget install --id Python.Python.3.12 -e --source winget --accept-package-agreements --accept-source-agreements
         $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     } else {
-        throw "Python 3.10+ 및 winget을 찾을 수 없습니다. https://www.python.org/downloads/ 에서 Python을 먼저 설치해 주세요."
+        throw "Python 3.10+ and winget were not found. Please install Python from https://www.python.org/downloads/."
     }
 }
 
 Write-Host ""
-Write-Host "[2/4] CallSpeak 앱 환경 설치 중 ($InstallRoot)..." -ForegroundColor Yellow
-New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
+Write-Host "[2/4] Installing CallSpeak environment ($InstallRoot)..." -ForegroundColor Yellow
+New-Item -ItemType Directory -Force -Path $InstallRoot, $ConfigDir | Out-Null
 python -m venv $VenvDir
 $VenvPython = Join-Path $VenvDir "Scripts\python.exe"
 $VenvPip = Join-Path $VenvDir "Scripts\pip.exe"
@@ -45,23 +63,31 @@ $CallSpeakExe = Join-Path $VenvDir "Scripts\callspeak.exe"
 & $VenvPython -m pip install --upgrade pip
 & $VenvPip install (Join-Path $RootDir "desktop")
 
+# Persist initial chosen language into settings.json
+$SettingsPath = Join-Path $ConfigDir "settings.json"
+$SettingsObj = @{}
+if (Test-Path $SettingsPath) {
+    try { $SettingsObj = Get-Content $SettingsPath -Raw | ConvertFrom-Json -AsHashtable } catch { $SettingsObj = @{} }
+}
+$SettingsObj["app_language"] = $Lang
+$SettingsObj | ConvertTo-Json -Depth 4 | Set-Content -Path $SettingsPath -Encoding UTF8
+
 Write-Host ""
-Write-Host "[3/4] 가상 오디오 드라이버(VB-Cable) 확인 및 설치..." -ForegroundColor Yellow
+Write-Host "[3/4] Checking / installing VB-Cable virtual audio driver..." -ForegroundColor Yellow
 if ($SkipVBCable) {
-    Write-Host "-SkipVBCable 옵션으로 VB-Cable 설치를 건너뜁니다."
+    Write-Host "-SkipVBCable set; skipping VB-Cable installation."
 } elseif (Get-Command winget -ErrorAction SilentlyContinue) {
     try {
-        Write-Host "winget으로 VB-Audio Virtual Cable을 설치합니다 (관리자 권한 창이 뜰 수 있습니다)..."
         winget install --id VB-Audio.Cable -e --source winget --accept-package-agreements --accept-source-agreements
     } catch {
-        Write-Warning "VB-Cable 자동 설치에 실패했습니다. https://vb-audio.com/Cable/ 에서 수동 설치할 수 있습니다."
+        Write-Warning "Automatic VB-Cable install failed. You can install it manually from https://vb-audio.com/Cable/."
     }
 } else {
-    Write-Warning "winget이 없어 VB-Cable을 자동 설치하지 못했습니다. https://vb-audio.com/Cable/ 에서 설치해 주세요."
+    Write-Warning "winget unavailable. Please install VB-Cable from https://vb-audio.com/Cable/."
 }
 
 Write-Host ""
-Write-Host "[4/4] 바탕화면 및 시작 메뉴 바로가기 생성 중..." -ForegroundColor Yellow
+Write-Host "[4/4] Creating Desktop and Start Menu shortcuts..." -ForegroundColor Yellow
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath("Desktop")) "CallSpeak.lnk"),
@@ -77,7 +103,7 @@ foreach ($lnkPath in $Shortcuts) {
 
 Write-Host ""
 Write-Host "==================================================" -ForegroundColor Green
-Write-Host "  설치 완료! 바탕화면 또는 시작 메뉴에서 'CallSpeak'을 실행하세요." -ForegroundColor Green
-Write-Host "  - 설정 패널 펼치기/접기: Ctrl + ," -ForegroundColor Green
-Write-Host "  - 통화 앱 마이크 선택: CABLE Output (VB-Audio Virtual Cable)" -ForegroundColor Green
+Write-Host "  Installation Complete! Launch 'CallSpeak' from Desktop or Start Menu." -ForegroundColor Green
+Write-Host "  - Toggle Settings: Ctrl + ," -ForegroundColor Green
+Write-Host "  - Call App Microphone: CABLE Output (VB-Audio Virtual Cable)" -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green

@@ -397,6 +397,20 @@ public struct FeedbackGuardResult: Equatable, Sendable {
     public static let clear = FeedbackGuardResult(isBlocked: false, blockingReason: nil, warnings: [])
 }
 
+public enum AppLanguage: String, CaseIterable, Codable, Identifiable, Sendable {
+    case korean = "ko"
+    case english = "en"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .korean: return "한국어"
+        case .english: return "English"
+        }
+    }
+}
+
 public enum AppTextSize: String, CaseIterable, Codable, Identifiable, Sendable {
     case small
     case medium
@@ -453,6 +467,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var voiceFilter: VoiceLanguageFilter
     public var showNoveltyVoices: Bool
     public var textSize: AppTextSize
+    public var appLanguage: AppLanguage
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -466,7 +481,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         enableMonitoring: Bool = true,
         voiceFilter: VoiceLanguageFilter = .koreanAndEnglish,
         showNoveltyVoices: Bool = false,
-        textSize: AppTextSize = .medium
+        textSize: AppTextSize = .medium,
+        appLanguage: AppLanguage = .korean
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -480,6 +496,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.voiceFilter = voiceFilter
         self.showNoveltyVoices = showNoveltyVoices
         self.textSize = textSize
+        self.appLanguage = appLanguage
     }
 
     public init(from decoder: Decoder) throws {
@@ -496,5 +513,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         voiceFilter = try c.decodeIfPresent(VoiceLanguageFilter.self, forKey: .voiceFilter) ?? .koreanAndEnglish
         showNoveltyVoices = try c.decodeIfPresent(Bool.self, forKey: .showNoveltyVoices) ?? false
         textSize = try c.decodeIfPresent(AppTextSize.self, forKey: .textSize) ?? .medium
+        appLanguage = try c.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .korean
     }
 }

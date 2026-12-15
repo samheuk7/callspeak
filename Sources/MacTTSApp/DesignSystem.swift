@@ -1,4 +1,12 @@
+import MacTTSCore
 import SwiftUI
+
+/// Lightweight Korean / English runtime localization helper driven by AppSettings.appLanguage.
+enum L10n {
+    static func t(_ ko: String, _ en: String, lang: AppLanguage) -> String {
+        lang == .english ? en : ko
+    }
+}
 
 /// Explicit high-contrast Light/Dark palette so text is ALWAYS crisp black in Light Mode
 /// and crisp white in Dark Mode across all macOS versions.

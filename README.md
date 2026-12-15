@@ -30,7 +30,9 @@
 
 ---
 
-## 2. OS별 원스텝 통합 설치 (추가 프로그램 따로 설치할 필요 없음)
+## 2. OS별 원스텝 통합 설치 (설치 시 한국어 / English 선택 지원)
+
+> 모든 OS 설치기(`install-macos.sh`, `install-linux.sh`, `install-windows.ps1`)는 설치 시작 시 **한국어(Korean)** / **English** 선택 프롬프트를 제공하며, 설치 후에도 앱 내 **설정 → 화면 · 언어 · 글씨 크기**에서 언제든 전환할 수 있습니다.
 
 ```sh
 git clone https://github.com/samheuk7/callspeak.git

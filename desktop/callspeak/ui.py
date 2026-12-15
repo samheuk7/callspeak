@@ -396,12 +396,21 @@ class CallSpeakWindow(QMainWindow):
         dc_layout.setContentsMargins(16, 16, 16, 16)
         dc_layout.setSpacing(14)
 
-        # Card 0: Display & Font Size
+        # Card 0: Display, Language & Font Size
         display_card = QFrame(objectName="Card")
         dfc = QVBoxLayout(display_card)
         dfc.setContentsMargins(14, 14, 14, 14)
         dfc.setSpacing(8)
-        dfc.addWidget(QLabel("화면 및 글씨 크기", objectName="SectionTitle"))
+        dfc.addWidget(QLabel("화면 · 언어 · 글씨 크기 (Language & Text)", objectName="SectionTitle"))
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem("한국어 (Korean)", "ko")
+        self.lang_combo.addItem("English", "en")
+        l_idx = self.lang_combo.findData(self.settings.app_language)
+        if l_idx >= 0:
+            self.lang_combo.setCurrentIndex(l_idx)
+        self.lang_combo.currentIndexChanged.connect(self._on_settings_changed)
+        dfc.addWidget(self.lang_combo)
+
         self.font_size_combo = QComboBox()
         for label, pt in (("작게 (14pt)", 14), ("보통 (16pt)", 16), ("크게 (20pt)", 20), ("아주 크게 (24pt)", 24)):
             self.font_size_combo.addItem(label, pt)
@@ -636,7 +645,9 @@ class CallSpeakWindow(QMainWindow):
         self.settings.monitor_output_device_name = self.monitor_dev_combo.currentData()
         self.settings.microphone_input_device_name = self.mic_dev_combo.currentData()
         self.settings.font_size = int(self.font_size_combo.currentData() or 16)
+        self.settings.app_language = str(self.lang_combo.currentData() or "ko")
         self._apply_editor_font_size(self.settings.font_size)
+        self._apply_language_labels()
 
         self.rate_label.setText(f"읽기 속도: {self.settings.rate_multiplier:.2f}x")
         self.vol_label.setText(f"TTS 음량: {int(round(self.settings.tts_volume * 100))}%")
@@ -664,6 +675,27 @@ class CallSpeakWindow(QMainWindow):
             self.guard_label.setText("오디오 루프 안전 확인됨")
             target = vdev.name if self.settings.output_mode.sends_to_call and vdev else (mdev.name if mdev else "출력 장치 없음")
             self.conn_pill.setText(f"● {self.settings.output_mode.title} · {target}")
+
+    def _apply_language_labels(self) -> None:
+        is_en = self.settings.app_language == "en"
+        self.dial_btn.setText("Dial" if is_en else "전화 걸기")
+        self.refresh_btn.setText("Refresh" if is_en else "새로고침")
+        self.settings_toggle_btn.setText(
+            ("Close" if self._settings_expanded else "Settings")
+            if is_en
+            else ("설정 닫기" if self._settings_expanded else "설정")
+        )
+        self.preview_btn.setText("Local Preview" if is_en else "내 스피커 미리 듣기")
+        self.enqueue_btn.setText("Add to Queue" if is_en else "대기열 추가")
+        self.stop_btn.setText("Stop" if is_en else "즉시 정지")
+        self.cancel_all_btn.setText("Cancel All" if is_en else "전체 취소")
+        count = len(self.session_transcript)
+        if is_en:
+            self.save_log_btn.setText(f"Log ({count})" if count else "Log")
+            self.speak_btn.setText("Speak to Call" if self.settings.output_mode.sends_to_call else "Speak")
+        else:
+            self.save_log_btn.setText(f"기록 저장 ({count})" if count else "기록 저장")
+            self.speak_btn.setText("통화로 읽기" if self.settings.output_mode.sends_to_call else "읽기 시작")
 
     def _apply_editor_font_size(self, pt: int) -> None:
         font = self.editor.font()
