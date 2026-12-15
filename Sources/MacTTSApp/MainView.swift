@@ -72,6 +72,17 @@ struct MainView: View {
                 }
             )
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showSetupGuide = true
+                } label: {
+                    Label("안내", systemImage: "questionmark.circle")
+                }
+                .help("한국어 음성 추가, BlackHole 2ch 설치, 통화 앱별 연결 안내 (⌘⇧/)")
+                .accessibilityLabel("설치 및 통화 앱 연결 안내 열기")
+            }
+        }
     }
 
     // MARK: - Window Resize Sync
@@ -95,7 +106,7 @@ struct MainView: View {
 
     private var statusHeaderBar: some View {
         VStack(spacing: 8) {
-            // Row 1: Direct Action Strip (always visible without >> overflow)
+            // Row 1: 4-button Direct Action Strip (전화 · 기록 · 새로고침 · 설정)
             HStack(spacing: 6) {
                 topActionChip(
                     title: "전화",
@@ -126,16 +137,6 @@ struct MainView: View {
                 ) {
                     coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
                     coordinator.refreshVoices()
-                }
-
-                topActionChip(
-                    title: "안내",
-                    systemImage: "questionmark.circle.fill",
-                    accent: theme.textPrimary,
-                    highlighted: false,
-                    helpText: "설치 및 통화 앱 연결 안내 (⌘⇧/)"
-                ) {
-                    showSetupGuide = true
                 }
 
                 topActionChip(
