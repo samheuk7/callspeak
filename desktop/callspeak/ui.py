@@ -197,15 +197,15 @@ class BridgeSignals(QObject):
 
 
 class CallSpeakWindow(QMainWindow):
-    COMPACT_WIDTH = 600
-    SETTINGS_WIDTH = 410
-    DEFAULT_HEIGHT = 670
+    COMPACT_WIDTH = 390
+    SETTINGS_WIDTH = 380
+    DEFAULT_HEIGHT = 640
 
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"{__app_name__} — 범용 통화 지원 음성 읽기")
         self.resize(self.COMPACT_WIDTH, self.DEFAULT_HEIGHT)
-        self.setMinimumSize(540, 620)
+        self.setMinimumSize(340, 540)
 
         self.store = SettingsStore()
         self.settings: AppSettings = self.store.load_settings()

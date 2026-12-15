@@ -51,7 +51,7 @@ struct MacTTSDesktopApp: App {
             }
         }
         .windowToolbarStyle(.unified)
-        .defaultSize(width: 600, height: 660)
+        .defaultSize(width: 390, height: 640)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button(showSettings ? "설정 패널 접기" : "설정 패널 펼치기") {
