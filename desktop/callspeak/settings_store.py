@@ -47,6 +47,7 @@ class SettingsStore:
                 virtual_output_device_name=raw.get("virtual_output_device_name"),
                 monitor_output_device_name=raw.get("monitor_output_device_name"),
                 microphone_input_device_name=raw.get("microphone_input_device_name"),
+                font_size=int(raw.get("font_size", 16)),
             )
         except Exception:
             return AppSettings()

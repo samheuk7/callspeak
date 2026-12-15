@@ -48,6 +48,23 @@ struct MacTTSDesktopApp: App {
                     showSettings.toggle()
                 }
                 .keyboardShortcut(",", modifiers: [.command])
+
+                Divider()
+
+                Button("글씨 크게") {
+                    coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: 1)
+                }
+                .keyboardShortcut("+", modifiers: [.command])
+
+                Button("글씨 작게") {
+                    coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: -1)
+                }
+                .keyboardShortcut("-", modifiers: [.command])
+
+                Button("글씨 크기 기본값") {
+                    coordinator.settings.textSize = .medium
+                }
+                .keyboardShortcut("0", modifiers: [.command])
             }
 
             CommandMenu("재생") {

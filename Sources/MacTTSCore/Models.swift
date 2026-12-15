@@ -343,6 +343,49 @@ public struct FeedbackGuardResult: Equatable, Sendable {
     public static let clear = FeedbackGuardResult(isBlocked: false, blockingReason: nil, warnings: [])
 }
 
+public enum AppTextSize: String, CaseIterable, Codable, Identifiable, Sendable {
+    case small
+    case medium
+    case large
+    case extraLarge
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .small: return "작게"
+        case .medium: return "보통"
+        case .large: return "크게"
+        case .extraLarge: return "아주 크게"
+        }
+    }
+
+    public var editorFontSize: Double {
+        switch self {
+        case .small: return 14
+        case .medium: return 17
+        case .large: return 20
+        case .extraLarge: return 24
+        }
+    }
+
+    public var uiDelta: Double {
+        switch self {
+        case .small: return -1
+        case .medium: return 0
+        case .large: return 2
+        case .extraLarge: return 4
+        }
+    }
+
+    public func stepped(by offset: Int) -> AppTextSize {
+        let all = Self.allCases
+        guard let idx = all.firstIndex(of: self) else { return self }
+        let nextIdx = max(0, min(all.count - 1, idx + offset))
+        return all[nextIdx]
+    }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var selectedVoiceIdentifier: String?
     public var rate: Float
@@ -355,6 +398,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var enableMonitoring: Bool
     public var voiceFilter: VoiceLanguageFilter
     public var showNoveltyVoices: Bool
+    public var textSize: AppTextSize
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -367,7 +411,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         selectedMicDeviceUID: String? = nil,
         enableMonitoring: Bool = true,
         voiceFilter: VoiceLanguageFilter = .koreanAndEnglish,
-        showNoveltyVoices: Bool = false
+        showNoveltyVoices: Bool = false,
+        textSize: AppTextSize = .medium
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -380,5 +425,22 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.enableMonitoring = enableMonitoring
         self.voiceFilter = voiceFilter
         self.showNoveltyVoices = showNoveltyVoices
+        self.textSize = textSize
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        selectedVoiceIdentifier = try c.decodeIfPresent(String.self, forKey: .selectedVoiceIdentifier)
+        rate = try c.decodeIfPresent(Float.self, forKey: .rate) ?? AVSpeechUtteranceDefaultSpeechRate
+        ttsVolume = try c.decodeIfPresent(Float.self, forKey: .ttsVolume) ?? 0.9
+        micVolume = try c.decodeIfPresent(Float.self, forKey: .micVolume) ?? 0.85
+        outputMode = try c.decodeIfPresent(OutputMode.self, forKey: .outputMode) ?? .localPreview
+        selectedVirtualDeviceUID = try c.decodeIfPresent(String.self, forKey: .selectedVirtualDeviceUID)
+        selectedMonitorDeviceUID = try c.decodeIfPresent(String.self, forKey: .selectedMonitorDeviceUID)
+        selectedMicDeviceUID = try c.decodeIfPresent(String.self, forKey: .selectedMicDeviceUID)
+        enableMonitoring = try c.decodeIfPresent(Bool.self, forKey: .enableMonitoring) ?? true
+        voiceFilter = try c.decodeIfPresent(VoiceLanguageFilter.self, forKey: .voiceFilter) ?? .koreanAndEnglish
+        showNoveltyVoices = try c.decodeIfPresent(Bool.self, forKey: .showNoveltyVoices) ?? false
+        textSize = try c.decodeIfPresent(AppTextSize.self, forKey: .textSize) ?? .medium
     }
 }

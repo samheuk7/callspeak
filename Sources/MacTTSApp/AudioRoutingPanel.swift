@@ -19,22 +19,23 @@ struct AudioRoutingPanel: View {
                 .accessibilityLabel("출력 모드 선택")
 
                 Text(coordinator.settings.outputMode.summary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.primary.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if coordinator.settings.outputMode.sendsToCall {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("통화 전달 출력 장치 (가상 마이크)")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.primary)
                             Spacer()
                             if !coordinator.hasVirtualAudioDevice {
                                 Button("BlackHole 2ch 설치 안내") {
                                     showSetupGuide = true
                                 }
                                 .buttonStyle(.link)
-                                .font(.caption)
+                                .font(.system(size: 12, weight: .semibold))
                             }
                         }
 
@@ -54,7 +55,8 @@ struct AudioRoutingPanel: View {
                     }
 
                     Toggle("통화 전달 시 내게도 들려주기 (모니터링)", isOn: $coordinator.settings.enableMonitoring)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.primary)
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .accessibilityLabel("통화 전달 시 로컬 스피커 모니터링 켜기")
@@ -63,7 +65,8 @@ struct AudioRoutingPanel: View {
                 if !coordinator.settings.outputMode.sendsToCall || coordinator.settings.enableMonitoring {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(coordinator.settings.outputMode.sendsToCall ? "모니터링 스피커 / 헤드폰" : "로컬 출력 스피커 / 헤드폰")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
                         Picker("모니터링 장치", selection: Binding(
                             get: { coordinator.settings.selectedMonitorDeviceUID ?? "" },
                             set: { coordinator.settings.selectedMonitorDeviceUID = $0.isEmpty ? nil : $0 }
@@ -78,11 +81,12 @@ struct AudioRoutingPanel: View {
                 }
 
                 if coordinator.settings.outputMode == .callMixedWithMic {
-                    Divider().opacity(0.5)
+                    Divider()
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("실제 마이크 입력 (루프 방지를 위해 가상 장치 제외)")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
 
                         Picker("실제 마이크", selection: Binding(
                             get: { coordinator.settings.selectedMicDeviceUID ?? "" },
@@ -101,14 +105,15 @@ struct AudioRoutingPanel: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text("실제 마이크 음량")
-                                    .font(.caption)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(.primary)
                                 Spacer()
                                 Text("\(Int(round(coordinator.settings.micVolume * 100)))%")
-                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 1.5)
-                                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                                    .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.primary.opacity(0.11)))
                             }
                             Slider(value: $coordinator.settings.micVolume, in: 0.0...1.5)
                                 .accessibilityLabel("실제 마이크 혼합 음량")
@@ -131,13 +136,13 @@ struct AudioRoutingPanel: View {
                             Spacer()
 
                             Text(permissionLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.primary.opacity(0.80))
                         }
                     }
                 }
 
-                // Sleek Signal Meters
+                // High-contrast Signal Meters
                 VStack(alignment: .leading, spacing: 7) {
                     signalMeterRow(title: "TTS 신호", level: coordinator.ttsLevel, color: .accentColor)
                     if coordinator.settings.outputMode == .callMixedWithMic {
@@ -169,21 +174,21 @@ struct AudioRoutingPanel: View {
     private func signalMeterRow(title: String, level: Float, color: Color) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary.opacity(0.85))
+                .frame(width: 68, alignment: .leading)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.08))
+                        .fill(Color.primary.opacity(0.16))
                     Capsule()
-                        .fill(color.gradient)
+                        .fill(color)
                         .frame(width: max(0, geo.size.width * CGFloat(min(1.0, level))))
                         .animation(.linear(duration: 0.08), value: level)
                 }
             }
-            .frame(height: 6)
+            .frame(height: 7)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title) 레벨 \(Int(round(level * 100)))퍼센트")
@@ -194,13 +199,17 @@ struct AudioRoutingPanel: View {
             Image(systemName: isError ? "hand.raised.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(isError ? .red : .orange)
             Text(text)
-                .font(.caption)
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((isError ? Color.red : Color.orange).opacity(0.1))
+        .background((isError ? Color.red : Color.orange).opacity(0.16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder((isError ? Color.red : Color.orange).opacity(0.40), lineWidth: 1)
+        )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

@@ -19,14 +19,14 @@ struct QuickPhrasesPanel: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                         Text("추가")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(.system(size: 12, weight: .bold))
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(Capsule().fill(Color.accentColor))
+                    .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("새 자주 쓰는 문장 등록")
@@ -34,22 +34,26 @@ struct QuickPhrasesPanel: View {
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("등록한 문장만 로컬에 보관되며, 메인 창 상단 칩과 ⌘1~9 단축키로 즉시 읽을 수 있습니다.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if coordinator.quickPhrases.isEmpty {
-                    VStack(spacing: 5) {
-                        Image(systemName: "text.bubble")
+                    VStack(spacing: 6) {
+                        Image(systemName: "text.bubble.fill")
                             .font(.system(size: 20))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.primary.opacity(0.55))
                         Text("등록된 자주 쓰는 문장이 없습니다")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary.opacity(0.80))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(Color.primary.opacity(0.03))
+                    .background(Color.primary.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
+                    )
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
                     VStack(spacing: 7) {
@@ -57,21 +61,22 @@ struct QuickPhrasesPanel: View {
                             HStack(spacing: 8) {
                                 if let slot = phrase.shortcutSlot {
                                     Text("⌘\(slot)")
-                                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(Color.accentColor)
-                                        .padding(.horizontal, 6)
+                                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 7)
                                         .padding(.vertical, 2.5)
-                                        .background(Color.accentColor.opacity(0.14))
+                                        .background(Color.accentColor)
                                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(phrase.title)
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Text(phrase.text)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.primary.opacity(0.78))
                                         .lineLimit(1)
                                 }
 
@@ -81,10 +86,10 @@ struct QuickPhrasesPanel: View {
                                     coordinator.speakTextImmediately(phrase.text)
                                 } label: {
                                     Image(systemName: "play.fill")
-                                        .font(.system(size: 10.5))
-                                        .frame(width: 24, height: 24)
-                                        .background(Circle().fill(Color.accentColor.opacity(0.14)))
-                                        .foregroundStyle(Color.accentColor)
+                                        .font(.system(size: 11, weight: .bold))
+                                        .frame(width: 26, height: 26)
+                                        .background(Circle().fill(Color.accentColor))
+                                        .foregroundStyle(.white)
                                 }
                                 .buttonStyle(.plain)
                                 .help("즉시 읽기")
@@ -94,9 +99,9 @@ struct QuickPhrasesPanel: View {
                                     coordinator.enqueueText(phrase.text)
                                 } label: {
                                     Image(systemName: "text.badge.plus")
-                                        .font(.system(size: 11))
-                                        .frame(width: 24, height: 24)
-                                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .frame(width: 26, height: 26)
+                                        .background(Circle().fill(Color.primary.opacity(0.12)))
                                         .foregroundStyle(.primary)
                                 }
                                 .buttonStyle(.plain)
@@ -107,8 +112,8 @@ struct QuickPhrasesPanel: View {
                                     editingPhrase = phrase
                                 } label: {
                                     Image(systemName: "pencil")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.secondary)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.primary.opacity(0.80))
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 편집")
@@ -116,16 +121,20 @@ struct QuickPhrasesPanel: View {
                                 Button(role: .destructive) {
                                     coordinator.deleteQuickPhrase(phrase.id)
                                 } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.red.opacity(0.85))
+                                    Image(systemName: "trash.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.red)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 삭제")
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .background(Color.primary.opacity(0.035))
+                            .background(Color.primary.opacity(0.08))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                            )
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
@@ -182,16 +191,17 @@ struct QuickPhraseEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(existing == nil ? "자주 쓰는 문장 등록" : "자주 쓰는 문장 편집")
-                .font(.title3.weight(.semibold))
+                .font(.title3.weight(.bold))
 
             TextField("제목 (예: 잠시만 기다려 주세요)", text: $title)
                 .textFieldStyle(.roundedBorder)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text("읽을 문장")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                 TextEditor(text: $text)
                     .font(.body)
+                    .foregroundStyle(.primary)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 100)
                     .padding(8)
@@ -199,7 +209,7 @@ struct QuickPhraseEditorSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                            .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
                     )
             }
 

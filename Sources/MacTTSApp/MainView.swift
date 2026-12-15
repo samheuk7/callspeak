@@ -19,7 +19,7 @@ struct MainView: View {
         VStack(spacing: 0) {
             statusHeaderBar
 
-            Divider().opacity(0.5)
+            Divider()
 
             HStack(spacing: 0) {
                 leftWorkspaceColumn
@@ -27,7 +27,7 @@ struct MainView: View {
                     .background(Color(nsColor: .windowBackgroundColor))
 
                 if showSettings {
-                    Divider().opacity(0.5)
+                    Divider()
 
                     settingsInspectorPane
                         .frame(width: settingsPanelWidth)
@@ -102,7 +102,7 @@ struct MainView: View {
         window.setFrame(frame, display: true, animate: true)
     }
 
-    // MARK: - Translucent Top Status Bar
+    // MARK: - High-Contrast Top Status Bar
 
     private var statusHeaderBar: some View {
         HStack(spacing: 12) {
@@ -111,11 +111,11 @@ struct MainView: View {
                     LiveWaveformBars(level: coordinator.ttsLevel, active: true, tint: statusColor)
                 } else {
                     Image(systemName: statusIconName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(statusColor)
                 }
                 Text(coordinator.status.label)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             }
@@ -132,26 +132,25 @@ struct MainView: View {
                 HStack(spacing: 7) {
                     Circle()
                         .fill(connectionDotColor)
-                        .frame(width: 7.5, height: 7.5)
-                        .shadow(color: connectionDotColor.opacity(0.45), radius: 3)
+                        .frame(width: 8.5, height: 8.5)
                     Text(coordinator.connectionStatusTitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary.opacity(0.85))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     Image(systemName: showSettings ? "chevron.right" : "chevron.left")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.primary.opacity(0.75))
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .background(
                     Capsule()
-                        .fill(showSettings ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.055))
+                        .fill(showSettings ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.10))
                 )
                 .overlay(
                     Capsule()
                         .strokeBorder(
-                            showSettings ? Color.accentColor.opacity(0.32) : Color.primary.opacity(0.08),
+                            showSettings ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.24),
                             lineWidth: 1
                         )
                 )
@@ -162,8 +161,8 @@ struct MainView: View {
             .accessibilityLabel("오디오 연결 상태: \(coordinator.connectionStatusTitle). 설정 패널 전환")
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
+        .padding(.vertical, 11)
+        .background(Color(nsColor: .controlBackgroundColor))
     }
 
     // MARK: - Main Workspace (Single Column)
@@ -184,38 +183,75 @@ struct MainView: View {
     }
 
     private var composerCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let editorSize = CGFloat(coordinator.settings.textSize.editorFontSize)
+        let uiDelta = CGFloat(coordinator.settings.textSize.uiDelta)
+
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("읽을 문장")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 14 + uiDelta * 0.5, weight: .bold))
                     .foregroundStyle(.primary)
 
                 let charCount = coordinator.inputText.count
                 let chunkCount = TextChunker.split(coordinator.inputText).count
                 Text(chunkCount > 1 ? "\(charCount)자 · \(chunkCount)구간" : "\(charCount)자")
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.primary.opacity(0.055)))
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.primary.opacity(0.82))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(Capsule().fill(Color.primary.opacity(0.11)))
 
                 Spacer()
 
-                composerActionButton(title: "붙여 넣기", systemImage: "doc.on.clipboard") {
+                // Quick inline font-size stepper (가- / 가+)
+                HStack(spacing: 2) {
+                    Button {
+                        coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: -1)
+                    } label: {
+                        Text("가-")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(coordinator.settings.textSize == .small ? Color.primary.opacity(0.35) : Color.primary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(coordinator.settings.textSize == .small)
+                    .help("글씨 작게 (⌘-)")
+
+                    Divider().frame(height: 12)
+
+                    Button {
+                        coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: 1)
+                    } label: {
+                        Text("가+")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(coordinator.settings.textSize == .extraLarge ? Color.primary.opacity(0.35) : Color.primary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(coordinator.settings.textSize == .extraLarge)
+                    .help("글씨 크게 (⌘+)")
+                }
+                .background(Capsule().fill(Color.primary.opacity(0.10)))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1))
+
+                composerActionButton(title: "붙여 넣기", systemImage: "doc.on.clipboard", disabled: false) {
                     if let pasted = NSPasteboard.general.string(forType: .string) {
                         coordinator.inputText = pasted
                     }
                 }
                 .accessibilityLabel("클립보드 텍스트 붙여 넣기")
 
-                composerActionButton(title: "저장", systemImage: "star") {
+                let inputEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
+                composerActionButton(title: "저장", systemImage: "star.fill", disabled: inputEmpty) {
                     draftPhraseText = coordinator.inputText
                     showAddPhraseSheet = true
                 }
-                .disabled(TextChunker.normalize(coordinator.inputText).isEmpty)
+                .disabled(inputEmpty)
                 .accessibilityLabel("현재 문장을 자주 쓰는 문장으로 저장")
 
-                composerActionButton(title: "지우기", systemImage: "xmark") {
+                composerActionButton(title: "지우기", systemImage: "xmark", disabled: coordinator.inputText.isEmpty) {
                     coordinator.inputText = ""
                 }
                 .disabled(coordinator.inputText.isEmpty)
@@ -225,7 +261,8 @@ struct MainView: View {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $coordinator.inputText)
                     .focused($isEditorFocused)
-                    .font(.system(size: 16, weight: .regular))
+                    .font(.system(size: editorSize, weight: .regular))
+                    .foregroundStyle(.primary)
                     .lineSpacing(4)
                     .scrollContentBackground(.hidden)
                     .padding(12)
@@ -236,8 +273,8 @@ struct MainView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
-                                isEditorFocused ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.09),
-                                lineWidth: isEditorFocused ? 1.5 : 1
+                                isEditorFocused ? Color.accentColor : Color.primary.opacity(0.24),
+                                lineWidth: isEditorFocused ? 2 : 1
                             )
                     )
                     .accessibilityLabel("음성으로 읽을 한국어 또는 영어 문장 입력 영역")
@@ -245,9 +282,9 @@ struct MainView: View {
 
                 if coordinator.inputText.isEmpty {
                     Text("여기에 한국어 또는 영어 문장을 입력하세요.\n입력한 문장은 개인정보 보호를 위해 저장되거나 외부로 전송되지 않습니다.")
-                        .font(.system(size: 15))
+                        .font(.system(size: max(14, editorSize - 1), weight: .medium))
                         .lineSpacing(4)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                         .padding(.horizontal, 17)
                         .padding(.vertical, 14)
                         .allowsHitTesting(false)
@@ -259,25 +296,32 @@ struct MainView: View {
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(0.045), radius: 8, x: 0, y: 2)
+                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.075), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
         )
     }
 
-    private func composerActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    private func composerActionButton(
+        title: String,
+        systemImage: String,
+        disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11.5, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .semibold))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(Color.primary.opacity(0.055)))
+            .foregroundStyle(disabled ? Color.primary.opacity(0.42) : Color.primary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4.5)
+            .background(Capsule().fill(Color.primary.opacity(disabled ? 0.05 : 0.11)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(disabled ? 0.10 : 0.22), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -293,24 +337,24 @@ struct MainView: View {
                         HStack(spacing: 6) {
                             if let slot = phrase.shortcutSlot {
                                 Text("⌘\(slot)")
-                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundStyle(Color.accentColor)
                             }
                             Text(phrase.title)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                         }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6.5)
                         .background(
                             Capsule()
                                 .fill(Color(nsColor: .controlBackgroundColor))
-                                .shadow(color: .black.opacity(0.03), radius: 3, x: 0, y: 1)
+                                .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)
                         )
                         .overlay(
                             Capsule()
-                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                                .strokeBorder(Color.primary.opacity(0.22), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -322,7 +366,7 @@ struct MainView: View {
     }
 
     private var primaryControlsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 9) {
                 let isCallMode = coordinator.settings.outputMode.sendsToCall
                 let isEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
@@ -332,24 +376,24 @@ struct MainView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 14, weight: .bold))
                         Text(isCallMode ? "통화로 읽기" : "읽기 시작")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 14.5, weight: .bold))
                         KeycapBadge(label: "⌘↩", onAccent: true)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 11)
                     .background(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(
                                 isEmpty
-                                    ? AnyShapeStyle(Color.accentColor.opacity(0.35))
+                                    ? AnyShapeStyle(Color(red: 0.0, green: 0.45, blue: 0.92).opacity(0.50))
                                     : AnyShapeStyle(
                                         LinearGradient(
                                             colors: isCallMode
-                                                ? [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.65, blue: 0.78)]
-                                                : [Color.accentColor, Color.accentColor.opacity(0.86)],
+                                                ? [Color(red: 0.0, green: 0.44, blue: 0.96), Color(red: 0.0, green: 0.58, blue: 0.72)]
+                                                : [Color(red: 0.0, green: 0.45, blue: 0.95), Color(red: 0.05, green: 0.52, blue: 1.0)],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
                                         )
@@ -403,7 +447,7 @@ struct MainView: View {
 
                 transportButton(
                     title: "전체 취소",
-                    systemImage: "xmark.circle",
+                    systemImage: "xmark.circle.fill",
                     tint: .red,
                     disabled: !coordinator.status.isActive && coordinator.queue.isEmpty
                 ) {
@@ -411,15 +455,15 @@ struct MainView: View {
                 }
             }
 
-            // Ultra-slim real-time signal bar
+            // High-visibility real-time signal bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.07))
+                        .fill(Color.primary.opacity(0.16))
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [Color.accentColor, Color.teal],
+                                colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.78, blue: 0.55)],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
@@ -428,18 +472,18 @@ struct MainView: View {
                         .animation(.linear(duration: 0.08), value: coordinator.ttsLevel)
                 }
             }
-            .frame(height: 4.5)
+            .frame(height: 6)
             .padding(.top, 2)
         }
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(0.04), radius: 6, x: 0, y: 2)
+                .shadow(color: .black.opacity(0.08), radius: 6, x: 0, y: 2)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.075), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
         )
     }
 
@@ -453,20 +497,20 @@ struct MainView: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13.5, weight: .semibold))
             }
-            .foregroundStyle(disabled ? Color.secondary.opacity(0.5) : Color.primary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .foregroundStyle(disabled ? Color.primary.opacity(0.45) : Color.primary)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(disabled ? 0.03 : 0.06))
+                    .fill(Color.primary.opacity(disabled ? 0.05 : 0.11))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(disabled ? 0.12 : 0.24), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -484,16 +528,29 @@ struct MainView: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .bold))
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12.5, weight: .semibold))
             }
-            .foregroundStyle(disabled ? Color.secondary.opacity(0.45) : tint)
+            .foregroundStyle(disabled ? Color.primary.opacity(0.45) : tint)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
+            .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(disabled ? Color.primary.opacity(0.025) : (tint == .red ? Color.red.opacity(0.07) : Color.primary.opacity(0.05)))
+                    .fill(
+                        disabled
+                            ? Color.primary.opacity(0.05)
+                            : (tint == .red ? Color.red.opacity(0.16) : Color.primary.opacity(0.11))
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(
+                        disabled
+                            ? Color.primary.opacity(0.12)
+                            : (tint == .red ? Color.red.opacity(0.38) : Color.primary.opacity(0.22)),
+                        lineWidth: 1
+                    )
             )
         }
         .buttonStyle(.plain)
@@ -507,10 +564,11 @@ struct MainView: View {
             HStack {
                 HStack(spacing: 7) {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Color.accentColor)
                     Text("설정")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundStyle(.primary)
                 }
                 Spacer()
                 Button {
@@ -520,14 +578,15 @@ struct MainView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text("접기")
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(.system(size: 12, weight: .semibold))
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .bold))
                     }
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.primary.opacity(0.11)))
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .help("설정 패널 접기 (⌘,)")
@@ -535,12 +594,13 @@ struct MainView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
-            .background(.ultraThinMaterial)
+            .background(Color(nsColor: .controlBackgroundColor))
 
-            Divider().opacity(0.5)
+            Divider()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    displaySettingsCard
                     voiceSettingsCard
                     AudioRoutingPanel(coordinator: coordinator, showSetupGuide: $showSetupGuide)
                     QuickPhrasesPanel(
@@ -554,8 +614,8 @@ struct MainView: View {
                     HStack {
                         Spacer()
                         Text("CallSpeak · 개발자 김태범 (MIT Open Source)")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.70))
                         Spacer()
                     }
                     .padding(.top, 4)
@@ -563,7 +623,42 @@ struct MainView: View {
                 .padding(16)
             }
         }
-        .background(.regularMaterial)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    // MARK: - Display & Text Size Settings Card
+
+    private var displaySettingsCard: some View {
+        AppleCard(title: "화면 및 글씨 크기", systemImage: "textformat.size", badgeColor: .indigo) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("입력창 글씨 크기")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Text("\(Int(coordinator.settings.textSize.editorFontSize))pt · \(coordinator.settings.textSize.title)")
+                        .font(.system(size: 12, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(Color.primary.opacity(0.11)))
+                }
+
+                Picker("글씨 크기", selection: $coordinator.settings.textSize) {
+                    ForEach(AppTextSize.allCases) { size in
+                        Text(size.title).tag(size)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("글씨 크기 선택")
+
+                Text("단축키 ⌘+ / ⌘- / ⌘0 또는 입력창 위 '가-' / '가+' 버튼으로도 바로 조절할 수 있습니다.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     // MARK: - Voice Settings Card
@@ -595,25 +690,27 @@ struct MainView: View {
                 .accessibilityLabel("사용할 음성 선택")
 
                 Toggle("특수효과(Novelty) 음성 포함", isOn: $coordinator.settings.showNoveltyVoices)
-                    .font(.caption)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
                     .toggleStyle(.switch)
                     .controlSize(.small)
 
                 koreanVoiceBanner
 
-                Divider().opacity(0.5)
+                Divider()
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("읽기 속도")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
                         Spacer()
                         Text(String(format: "%.2fx", normalizedSpeedMultiplier(coordinator.settings.rate)))
-                            .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .font(.system(size: 12, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(Color.primary.opacity(0.11)))
                     }
                     Slider(value: $coordinator.settings.rate, in: 0.25...0.72)
                         .accessibilityLabel("읽기 속도 조절")
@@ -622,14 +719,15 @@ struct MainView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("TTS 음량")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
                         Spacer()
                         Text("\(Int(round(coordinator.settings.ttsVolume * 100)))%")
-                            .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .font(.system(size: 12, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(Color.primary.opacity(0.11)))
                     }
                     Slider(value: $coordinator.settings.ttsVolume, in: 0.0...1.0)
                         .accessibilityLabel("TTS 출력 음량 조절")
@@ -639,16 +737,17 @@ struct MainView: View {
     }
 
     private var koreanVoiceBanner: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Image(systemName: koreanBannerIcon)
                     .foregroundStyle(koreanBannerColor)
                 Text(coordinator.koreanVoiceAvailability.title)
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(.primary)
             }
             Text(coordinator.koreanVoiceAvailability.detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12))
+                .foregroundStyle(.primary.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
 
             if case .highQualityInstalled = coordinator.koreanVoiceAvailability {
@@ -658,12 +757,16 @@ struct MainView: View {
                     showSetupGuide = true
                 }
                 .buttonStyle(.link)
-                .font(.caption)
+                .font(.system(size: 12, weight: .semibold))
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(koreanBannerColor.opacity(0.08))
+        .background(koreanBannerColor.opacity(0.14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(koreanBannerColor.opacity(0.35), lineWidth: 1)
+        )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
@@ -671,7 +774,7 @@ struct MainView: View {
 
     private var statusIconName: String {
         switch coordinator.status {
-        case .idle: return "waveform.circle"
+        case .idle: return "waveform.circle.fill"
         case .preparing: return "hourglass.circle.fill"
         case .speaking: return "speaker.wave.3.fill"
         case .paused: return "pause.circle.fill"
@@ -683,7 +786,7 @@ struct MainView: View {
 
     private var statusColor: Color {
         switch coordinator.status {
-        case .idle: return .secondary
+        case .idle: return .accentColor
         case .preparing: return .blue
         case .speaking: return .green
         case .paused: return .orange

@@ -302,6 +302,7 @@ class CallSpeakWindow(QMainWindow):
             "(입력한 문장은 개인정보 보호를 위해 디스크나 외부로 저장·전송되지 않습니다.)"
         )
         self.editor.textChanged.connect(self._update_char_count)
+        self._apply_editor_font_size(self.settings.font_size)
         ws_layout.addWidget(self.editor, stretch=1)
 
         # Primary Playback Controls
@@ -383,6 +384,22 @@ class CallSpeakWindow(QMainWindow):
         dc_layout = QVBoxLayout(drawer_content)
         dc_layout.setContentsMargins(16, 16, 16, 16)
         dc_layout.setSpacing(14)
+
+        # Card 0: Display & Font Size
+        display_card = QFrame(objectName="Card")
+        dfc = QVBoxLayout(display_card)
+        dfc.setContentsMargins(14, 14, 14, 14)
+        dfc.setSpacing(8)
+        dfc.addWidget(QLabel("화면 및 글씨 크기", objectName="SectionTitle"))
+        self.font_size_combo = QComboBox()
+        for label, pt in (("작게 (14pt)", 14), ("보통 (16pt)", 16), ("크게 (20pt)", 20), ("아주 크게 (24pt)", 24)):
+            self.font_size_combo.addItem(label, pt)
+        idx = self.font_size_combo.findData(self.settings.font_size)
+        if idx >= 0:
+            self.font_size_combo.setCurrentIndex(idx)
+        self.font_size_combo.currentIndexChanged.connect(self._on_settings_changed)
+        dfc.addWidget(self.font_size_combo)
+        dc_layout.addWidget(display_card)
 
         # Card 1: Voice Settings
         voice_card = QFrame(objectName="Card")
@@ -568,6 +585,8 @@ class CallSpeakWindow(QMainWindow):
         self.settings.virtual_output_device_name = self.virtual_dev_combo.currentData()
         self.settings.monitor_output_device_name = self.monitor_dev_combo.currentData()
         self.settings.microphone_input_device_name = self.mic_dev_combo.currentData()
+        self.settings.font_size = int(self.font_size_combo.currentData() or 16)
+        self._apply_editor_font_size(self.settings.font_size)
 
         self.rate_label.setText(f"읽기 속도: {self.settings.rate_multiplier:.2f}x")
         self.vol_label.setText(f"TTS 음량: {int(round(self.settings.tts_volume * 100))}%")
@@ -595,6 +614,11 @@ class CallSpeakWindow(QMainWindow):
             self.guard_label.setText("오디오 루프 안전 확인됨")
             target = vdev.name if self.settings.output_mode.sends_to_call and vdev else (mdev.name if mdev else "출력 장치 없음")
             self.conn_pill.setText(f"● {self.settings.output_mode.title} · {target}")
+
+    def _apply_editor_font_size(self, pt: int) -> None:
+        font = self.editor.font()
+        font.setPointSize(max(12, min(28, pt)))
+        self.editor.setFont(font)
 
     def _update_char_count(self) -> None:
         text = self.editor.toPlainText()
