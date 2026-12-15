@@ -1,8 +1,8 @@
 # CallSpeak — 청각장애인을 위한 범용 통화 지원 오픈소스 음성 읽기 앱 (macOS · Windows · Linux)
 
 > **개발 취지**  
-> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑만으로 자연스럽게 소통할 수 있도록 돕기 위해 **김태범(TaeBeom Kim)** 이 무료 **오픈소스**로 개발한 접근성 도구입니다.  
-> *CallSpeak is a free, offline, open-source accessibility TTS app developed by TaeBeom Kim to help deaf and hard-of-hearing people communicate smoothly on phone and video calls.*
+> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑만으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록 지원하기 위해** **김태범(TaeBeom Kim)** 이 무료 **오픈소스**로 개발을 시작한 접근성 도구입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 확장하여 지원합니다.  
+> *CallSpeak is a free, offline, open-source accessibility TTS app started by TaeBeom Kim to help deaf and hard-of-hearing people communicate smoothly on phone and video calls—originally created with first-class **Intel Mac (`x86_64`)** support, and now expanded across Apple Silicon macOS, Windows, and Linux.*
 
 **macOS, Windows, Linux**에서 사용자가 입력하거나 붙여 넣은 한국어·영어 문장을 OS 기본 오프라인 음성 합성으로 자연스럽게 읽고, **내 스피커 미리 듣기** 또는 **가상 마이크를 통한 통화 앱 음성 전달**을 지원하는 Apple UI 스타일 데스크톱 앱입니다.
 
