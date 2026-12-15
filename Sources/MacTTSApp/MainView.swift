@@ -72,57 +72,6 @@ struct MainView: View {
                 }
             )
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    showDialSheet = true
-                } label: {
-                    Label("전화 걸기", systemImage: "phone.fill")
-                }
-                .help("iPhone 연동으로 전화번호를 입력해 바로 전화를 겁니다 (⌘D)")
-                .accessibilityLabel("iPhone 연동 전화 걸기")
-
-                Button {
-                    showTranscriptSheet = true
-                } label: {
-                    Label(
-                        coordinator.sessionTranscript.isEmpty
-                            ? "기록 저장"
-                            : "기록 저장 (\(coordinator.sessionTranscript.count))",
-                        systemImage: "doc.text.fill"
-                    )
-                }
-                .help("통화 중 읽은 내용을 확인하고 텍스트(.txt) 파일로 저장합니다 (⌘S)")
-                .accessibilityLabel("통화 내용 텍스트 저장")
-
-                Button {
-                    coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
-                    coordinator.refreshVoices()
-                } label: {
-                    Label("새로고침", systemImage: "arrow.clockwise")
-                }
-                .help("설치된 음성과 오디오 장치 목록을 다시 조회합니다 (⌘R)")
-                .accessibilityLabel("음성 및 오디오 장치 새로고침")
-
-                Button {
-                    showSetupGuide = true
-                } label: {
-                    Label("안내", systemImage: "questionmark.circle")
-                }
-                .help("한국어 음성 추가, BlackHole 2ch 설치, 통화 앱별 연결 방법을 봅니다 (⌘⇧/)")
-                .accessibilityLabel("설치 및 통화 앱 연결 안내 열기")
-
-                Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                        showSettings.toggle()
-                    }
-                } label: {
-                    Label(showSettings ? "설정 닫기" : "설정", systemImage: showSettings ? "sidebar.right" : "slider.horizontal.3")
-                }
-                .help("음성·오디오 라우팅·자주 쓰는 문장 설정을 펼치거나 접습니다 (⌘,)")
-                .accessibilityLabel(showSettings ? "설정 패널 접기" : "설정 패널 펼치기")
-            }
-        }
     }
 
     // MARK: - Window Resize Sync
@@ -142,68 +91,164 @@ struct MainView: View {
         window.setFrame(frame, display: true, animate: true)
     }
 
-    // MARK: - High-Contrast Top Status Bar
+    // MARK: - High-Contrast Top Action Strip + Status Bar (No >> Overflow)
 
     private var statusHeaderBar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 7) {
-                if coordinator.status.isSpeaking {
-                    LiveWaveformBars(level: coordinator.ttsLevel, active: true, tint: statusColor)
-                } else {
-                    Image(systemName: statusIconName)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(statusColor)
+        VStack(spacing: 8) {
+            // Row 1: Direct Action Strip (always visible without >> overflow)
+            HStack(spacing: 6) {
+                topActionChip(
+                    title: "전화",
+                    systemImage: "phone.fill",
+                    accent: Color(red: 0.12, green: 0.66, blue: 0.28),
+                    highlighted: false,
+                    helpText: "iPhone 연동 전화 걸기 (⌘D)"
+                ) {
+                    showDialSheet = true
                 }
-                Text(coordinator.status.label)
-                    .font(.system(size: 12.5, weight: .bold))
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
+
+                topActionChip(
+                    title: coordinator.sessionTranscript.isEmpty ? "기록" : "기록 \(coordinator.sessionTranscript.count)",
+                    systemImage: "doc.text.fill",
+                    accent: theme.accentBlue,
+                    highlighted: !coordinator.sessionTranscript.isEmpty,
+                    helpText: "통화 내용 텍스트 저장 (⌘S)"
+                ) {
+                    showTranscriptSheet = true
+                }
+
+                topActionChip(
+                    title: "새로고침",
+                    systemImage: "arrow.clockwise",
+                    accent: theme.textPrimary,
+                    highlighted: false,
+                    helpText: "음성 및 오디오 장치 새로고침 (⌘R)"
+                ) {
+                    coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
+                    coordinator.refreshVoices()
+                }
+
+                topActionChip(
+                    title: "안내",
+                    systemImage: "questionmark.circle.fill",
+                    accent: theme.textPrimary,
+                    highlighted: false,
+                    helpText: "설치 및 통화 앱 연결 안내 (⌘⇧/)"
+                ) {
+                    showSetupGuide = true
+                }
+
+                topActionChip(
+                    title: "설정",
+                    systemImage: showSettings ? "sidebar.right" : "slider.horizontal.3",
+                    accent: theme.accentBlue,
+                    highlighted: showSettings,
+                    helpText: "설정 패널 펼치기/접기 (⌘,)"
+                ) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
+                        showSettings.toggle()
+                    }
+                }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("현재 재생 상태: \(coordinator.status.label)")
 
-            Spacer(minLength: 6)
+            Divider().opacity(0.6)
 
-            Button {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                    showSettings.toggle()
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(connectionDotColor)
-                        .frame(width: 7.5, height: 7.5)
-                    Text(compactConnectionLabel)
-                        .font(.system(size: 11.5, weight: .semibold))
+            // Row 2: Status & Audio Connection Row
+            HStack(spacing: 8) {
+                HStack(spacing: 7) {
+                    if coordinator.status.isSpeaking {
+                        LiveWaveformBars(level: coordinator.ttsLevel, active: true, tint: statusColor)
+                    } else {
+                        Image(systemName: statusIconName)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(statusColor)
+                    }
+                    Text(coordinator.status.label)
+                        .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
-                        .truncationMode(.tail)
-                    Image(systemName: showSettings ? "chevron.right" : "chevron.left")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(theme.textSecondary)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule()
-                        .fill(showSettings ? theme.accentBlue.opacity(0.18) : theme.controlFill)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            showSettings ? theme.accentBlue.opacity(0.55) : theme.strongBorder,
-                            lineWidth: 1
-                        )
-                )
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("현재 재생 상태: \(coordinator.status.label)")
+
+                Spacer(minLength: 6)
+
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
+                        showSettings.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(connectionDotColor)
+                            .frame(width: 7.5, height: 7.5)
+                        Text(compactConnectionLabel)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Image(systemName: showSettings ? "chevron.right" : "chevron.left")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(theme.textSecondary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        Capsule()
+                            .fill(showSettings ? theme.accentBlue.opacity(0.18) : theme.controlFill)
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                showSettings ? theme.accentBlue.opacity(0.55) : theme.strongBorder,
+                                lineWidth: 1
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("\(coordinator.connectionStatusTitle) — 클릭하여 설정 펼치기/접기 (⌘,)")
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("오디오 연결 상태: \(coordinator.connectionStatusTitle). 설정 패널 전환")
             }
-            .buttonStyle(.plain)
-            .help("\(coordinator.connectionStatusTitle) — 클릭하여 설정 펼치기/접기 (⌘,)")
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("오디오 연결 상태: \(coordinator.connectionStatusTitle). 설정 패널 전환")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.top, 9)
+        .padding(.bottom, 9)
         .background(theme.barBg)
+    }
+
+    private func topActionChip(
+        title: String,
+        systemImage: String,
+        accent: Color,
+        highlighted: Bool,
+        helpText: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(highlighted ? Color.white : accent)
+                Text(title)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(highlighted ? Color.white : theme.textPrimary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .fill(highlighted ? accent : theme.controlFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .strokeBorder(highlighted ? accent : theme.strongBorder, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
     }
 
     private var compactConnectionLabel: String {

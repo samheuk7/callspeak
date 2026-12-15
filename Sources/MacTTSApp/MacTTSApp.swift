@@ -50,7 +50,6 @@ struct MacTTSDesktopApp: App {
                 CallTranscriptSheet(coordinator: coordinator)
             }
         }
-        .windowToolbarStyle(.unified)
         .defaultSize(width: 390, height: 640)
         .commands {
             CommandGroup(replacing: .appSettings) {
