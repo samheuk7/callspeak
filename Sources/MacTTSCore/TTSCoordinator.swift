@@ -127,27 +127,29 @@ public final class TTSCoordinator: ObservableObject {
     }
 
     public var connectionStatusTitle: String {
+        let en = (settings.appLanguage == .english)
         switch settings.outputMode {
         case .localPreview:
             if let dev = selectedMonitorDevice {
-                return "로컬 미리 듣기 준비됨 · \(dev.name)"
+                return en ? "Local Preview Ready · \(dev.name)" : "로컬 미리 듣기 준비됨 · \(dev.name)"
             }
-            return "출력 장치 없음"
+            return en ? "No Output Device" : "출력 장치 없음"
         case .callTTSOnly:
             if let dev = selectedVirtualDevice {
-                return dev.isBidirectionalVirtual
-                    ? "통화 전달 준비됨 (TTS 전용) · \(dev.name)"
-                    : "가상 장치 확인 필요 · \(dev.name)"
+                if dev.isBidirectionalVirtual {
+                    return en ? "Call Output Ready (TTS Only) · \(dev.name)" : "통화 전달 준비됨 (TTS 전용) · \(dev.name)"
+                }
+                return en ? "Check Virtual Device · \(dev.name)" : "가상 장치 확인 필요 · \(dev.name)"
             }
-            return "가상 오디오 장치 미설치 (BlackHole 2ch 필요)"
+            return en ? "No Virtual Audio Device (BlackHole 2ch needed)" : "가상 오디오 장치 미설치 (BlackHole 2ch 필요)"
         case .callMixedWithMic:
             if let vDev = selectedVirtualDevice, let mic = selectedMicrophoneDevice {
                 if isMicBridgeRunning {
-                    return "통화 혼합 활성 · \(mic.name) + TTS → \(vDev.name)"
+                    return en ? "Call Mix Active · \(mic.name) + TTS → \(vDev.name)" : "통화 혼합 활성 · \(mic.name) + TTS → \(vDev.name)"
                 }
-                return "통화 혼합 대기 · \(mic.name) + TTS → \(vDev.name)"
+                return en ? "Call Mix Standby · \(mic.name) + TTS → \(vDev.name)" : "통화 혼합 대기 · \(mic.name) + TTS → \(vDev.name)"
             }
-            return "가상 장치 또는 실제 마이크 확인 필요"
+            return en ? "Check Virtual Device or Mic" : "가상 장치 또는 실제 마이크 확인 필요"
         }
     }
 
@@ -218,7 +220,8 @@ public final class TTSCoordinator: ObservableObject {
             virtualOutputDevice: selectedVirtualDevice,
             monitorDevice: selectedMonitorDevice,
             microphoneDevice: selectedMicrophoneDevice,
-            enableMonitoring: settings.enableMonitoring
+            enableMonitoring: settings.enableMonitoring,
+            language: settings.appLanguage
         )
     }
 
@@ -451,7 +454,8 @@ public final class TTSCoordinator: ObservableObject {
             virtualOutputDevice: selectedVirtualDevice,
             monitorDevice: selectedMonitorDevice,
             microphoneDevice: selectedMicrophoneDevice,
-            enableMonitoring: settings.enableMonitoring
+            enableMonitoring: settings.enableMonitoring,
+            language: settings.appLanguage
         )
         if item.outputMode == settings.outputMode {
             feedbackGuard = guardResult

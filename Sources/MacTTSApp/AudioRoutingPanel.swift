@@ -8,20 +8,24 @@ struct AudioRoutingPanel: View {
     @Binding var showSetupGuide: Bool
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
+    private var lang: AppLanguage { coordinator.settings.appLanguage }
+
+    private func t(_ ko: String, _ en: String) -> String {
+        L10n.t(ko, en, lang: lang)
+    }
 
     var body: some View {
-        AppleCard(title: "오디오 출력 및 통화 연결", systemImage: "phone.connection.fill", badgeColor: .teal) {
+        AppleCard(title: t("오디오 출력 및 통화 연결", "Audio Output & Call Routing"), systemImage: "phone.connection.fill", badgeColor: .teal) {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("출력 모드", selection: $coordinator.settings.outputMode) {
+                Picker("Output Mode", selection: $coordinator.settings.outputMode) {
                     ForEach(OutputMode.allCases) { mode in
-                        Text(mode.shortTitle).tag(mode)
+                        Text(mode.shortTitle(lang: lang)).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("출력 모드 선택")
 
-                Text(coordinator.settings.outputMode.summary)
+                Text(coordinator.settings.outputMode.summary(lang: lang))
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -29,12 +33,12 @@ struct AudioRoutingPanel: View {
                 if coordinator.settings.outputMode.sendsToCall {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("통화 전달 출력 장치 (가상 마이크)")
+                            Text(t("통화 전달 출력 장치 (가상 마이크)", "Call Output Device (Virtual Mic)"))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(theme.textPrimary)
                             Spacer()
                             if !coordinator.hasVirtualAudioDevice {
-                                Button("BlackHole 2ch 설치 안내") {
+                                Button(t("BlackHole 2ch 설치 안내", "Install BlackHole 2ch")) {
                                     showSetupGuide = true
                                 }
                                 .buttonStyle(.link)
@@ -42,44 +46,46 @@ struct AudioRoutingPanel: View {
                             }
                         }
 
-                        Picker("통화 전달 출력 장치", selection: Binding(
+                        Picker("Virtual Output", selection: Binding(
                             get: { coordinator.settings.selectedVirtualDeviceUID ?? "" },
                             set: { coordinator.settings.selectedVirtualDeviceUID = $0.isEmpty ? nil : $0 }
                         )) {
                             if coordinator.virtualOutputDevices.isEmpty {
-                                Text("가상 오디오 장치 없음 (설치 필요)").tag("")
+                                Text(t("가상 오디오 장치 없음 (설치 필요)", "No virtual device (install required)")).tag("")
                             }
                             ForEach(coordinator.outputDevices) { device in
-                                Text(device.displayLabel).tag(device.uid)
+                                Text(device.displayLabel(lang: lang)).tag(device.uid)
                             }
                         }
                         .labelsHidden()
-                        .accessibilityLabel("통화 전달용 가상 오디오 출력 장치")
                     }
 
-                    Toggle("통화 전달 시 내게도 들려주기 (모니터링)", isOn: $coordinator.settings.enableMonitoring)
+                    Toggle(t("통화 전달 시 내게도 들려주기 (모니터링)", "Also play on my speakers (Monitoring)"), isOn: $coordinator.settings.enableMonitoring)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(theme.textPrimary)
                         .toggleStyle(.switch)
                         .controlSize(.small)
-                        .accessibilityLabel("통화 전달 시 로컬 스피커 모니터링 켜기")
                 }
 
                 if !coordinator.settings.outputMode.sendsToCall || coordinator.settings.enableMonitoring {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(coordinator.settings.outputMode.sendsToCall ? "모니터링 스피커 / 헤드폰" : "로컬 출력 스피커 / 헤드폰")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(theme.textPrimary)
-                        Picker("모니터링 장치", selection: Binding(
+                        Text(
+                            coordinator.settings.outputMode.sendsToCall
+                                ? t("모니터링 스피커 / 헤드폰", "Monitor Speakers / Headphones")
+                                : t("로컬 출력 스피커 / 헤드폰", "Local Speakers / Headphones")
+                        )
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(theme.textPrimary)
+
+                        Picker("Monitor Device", selection: Binding(
                             get: { coordinator.settings.selectedMonitorDeviceUID ?? "" },
                             set: { coordinator.settings.selectedMonitorDeviceUID = $0.isEmpty ? nil : $0 }
                         )) {
                             ForEach(coordinator.outputDevices) { device in
-                                Text(device.displayLabel).tag(device.uid)
+                                Text(device.displayLabel(lang: lang)).tag(device.uid)
                             }
                         }
                         .labelsHidden()
-                        .accessibilityLabel("로컬 스피커 또는 헤드폰 출력 장치")
                     }
                 }
 
@@ -87,27 +93,26 @@ struct AudioRoutingPanel: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("실제 마이크 입력 (루프 방지를 위해 가상 장치 제외)")
+                        Text(t("실제 마이크 입력 (루프 방지를 위해 가상 장치 제외)", "Physical Microphone Input (Virtual devices excluded)"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
 
-                        Picker("실제 마이크", selection: Binding(
+                        Picker("Physical Mic", selection: Binding(
                             get: { coordinator.settings.selectedMicDeviceUID ?? "" },
                             set: { coordinator.settings.selectedMicDeviceUID = $0.isEmpty ? nil : $0 }
                         )) {
                             if coordinator.physicalInputDevices.isEmpty {
-                                Text("사용 가능한 물리 마이크 없음").tag("")
+                                Text(t("사용 가능한 물리 마이크 없음", "No physical microphone available")).tag("")
                             }
                             ForEach(coordinator.physicalInputDevices) { device in
-                                Text(device.displayLabel).tag(device.uid)
+                                Text(device.displayLabel(lang: lang)).tag(device.uid)
                             }
                         }
                         .labelsHidden()
-                        .accessibilityLabel("혼합할 실제 마이크 장치 선택")
 
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
-                                Text("실제 마이크 음량")
+                                Text(t("실제 마이크 음량", "Physical Mic Volume"))
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(theme.textPrimary)
                                 Spacer()
@@ -119,7 +124,6 @@ struct AudioRoutingPanel: View {
                                     .background(Capsule().fill(theme.controlFill))
                             }
                             Slider(value: $coordinator.settings.micVolume, in: 0.0...1.5)
-                                .accessibilityLabel("실제 마이크 혼합 음량")
                         }
 
                         HStack {
@@ -127,7 +131,9 @@ struct AudioRoutingPanel: View {
                                 coordinator.toggleMicBridge()
                             } label: {
                                 Label(
-                                    coordinator.isMicBridgeRunning ? "마이크 혼합 중지" : "마이크 혼합 시작",
+                                    coordinator.isMicBridgeRunning
+                                        ? t("마이크 혼합 중지", "Stop Mic Mix")
+                                        : t("마이크 혼합 시작", "Start Mic Mix"),
                                     systemImage: coordinator.isMicBridgeRunning ? "mic.slash.fill" : "mic.fill"
                                 )
                             }
@@ -147,9 +153,9 @@ struct AudioRoutingPanel: View {
 
                 // High-contrast Signal Meters
                 VStack(alignment: .leading, spacing: 7) {
-                    signalMeterRow(title: "TTS 신호", level: coordinator.ttsLevel, color: theme.accentBlue)
+                    signalMeterRow(title: t("TTS 신호", "TTS Level"), level: coordinator.ttsLevel, color: theme.accentBlue)
                     if coordinator.settings.outputMode == .callMixedWithMic {
-                        signalMeterRow(title: "마이크 신호", level: coordinator.micLevel, color: .green)
+                        signalMeterRow(title: t("마이크 신호", "Mic Level"), level: coordinator.micLevel, color: .green)
                     }
                 }
                 .padding(.top, 2)
@@ -167,10 +173,10 @@ struct AudioRoutingPanel: View {
 
     private var permissionLabel: String {
         switch coordinator.microphonePermission {
-        case .authorized: return "마이크 권한 허용됨"
-        case .denied, .restricted: return "마이크 권한 거부됨"
-        case .notDetermined: return "마이크 권한 확인 전"
-        @unknown default: return "마이크 권한 상태 미확인"
+        case .authorized: return t("마이크 권한 허용됨", "Mic permission granted")
+        case .denied, .restricted: return t("마이크 권한 거부됨", "Mic permission denied")
+        case .notDetermined: return t("마이크 권한 확인 전", "Mic permission not set")
+        @unknown default: return t("마이크 권한 상태 미확인", "Mic permission unknown")
         }
     }
 
@@ -193,8 +199,6 @@ struct AudioRoutingPanel: View {
             }
             .frame(height: 7)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title) 레벨 \(Int(round(level * 100)))퍼센트")
     }
 
     private func alertBox(text: String, isError: Bool) -> some View {

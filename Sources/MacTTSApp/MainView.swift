@@ -77,6 +77,7 @@ struct MainView: View {
             QuickPhraseEditorSheet(
                 existing: nil,
                 initialText: draftPhraseText,
+                lang: lang,
                 onSave: { title, text, slot in
                     coordinator.addQuickPhrase(title: title, text: text, shortcutSlot: slot)
                 }
@@ -165,7 +166,7 @@ struct MainView: View {
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(statusColor)
                     }
-                    Text(coordinator.status.label)
+                    Text(coordinator.status.label(lang: lang))
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
@@ -681,7 +682,7 @@ struct MainView: View {
 
                 HStack {
                     Spacer()
-                    Text("CallSpeak · 개발자 김태범 (All Rights Reserved)")
+                    Text(t("CallSpeak · 개발자 김태범 (All Rights Reserved)", "CallSpeak · Developer TaeBeom Kim (All Rights Reserved)"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(theme.textMuted)
                     Spacer()
@@ -718,7 +719,7 @@ struct MainView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(theme.textPrimary)
                     Spacer()
-                    Text("\(Int(coordinator.settings.textSize.editorFontSize))pt · \(coordinator.settings.textSize.title)")
+                    Text("\(Int(coordinator.settings.textSize.editorFontSize))pt · \(coordinator.settings.textSize.title(lang: lang))")
                         .font(.system(size: 12, weight: .bold).monospacedDigit())
                         .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, 8)
@@ -728,7 +729,7 @@ struct MainView: View {
 
                 Picker("글씨 크기", selection: $coordinator.settings.textSize) {
                     ForEach(AppTextSize.allCases) { size in
-                        Text(size.title).tag(size)
+                        Text(size.title(lang: lang)).tag(size)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -747,7 +748,7 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("언어 필터", selection: $coordinator.settings.voiceFilter) {
                     ForEach(VoiceLanguageFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
+                        Text(filter.title(lang: lang)).tag(filter)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -761,7 +762,7 @@ struct MainView: View {
                         Text(t("표시할 설치된 음성이 없습니다", "No installed voices")).tag("")
                     } else {
                         ForEach(coordinator.filteredVoices) { voice in
-                            Text(voice.displayTitle).tag(voice.id)
+                            Text(voice.displayTitle(lang: lang)).tag(voice.id)
                         }
                     }
                 }
@@ -816,11 +817,11 @@ struct MainView: View {
             HStack(spacing: 6) {
                 Image(systemName: koreanBannerIcon)
                     .foregroundStyle(koreanBannerColor)
-                Text(coordinator.koreanVoiceAvailability.title)
+                Text(coordinator.koreanVoiceAvailability.title(lang: lang))
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
             }
-            Text(coordinator.koreanVoiceAvailability.detail)
+            Text(coordinator.koreanVoiceAvailability.detail(lang: lang))
                 .font(.system(size: 12))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

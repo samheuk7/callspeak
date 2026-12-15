@@ -52,92 +52,97 @@ struct MacTTSDesktopApp: App {
         .windowToolbarStyle(.unified)
         .defaultSize(width: 390, height: 640)
         .commands {
+            let en = (coordinator.settings.appLanguage == .english)
             CommandGroup(replacing: .appSettings) {
-                Button(activeTab == .settings ? "말하기 화면으로" : "설정 화면 열기") {
+                Button(
+                    activeTab == .settings
+                        ? (en ? "Back to Speak" : "말하기 화면으로")
+                        : (en ? "Open Settings" : "설정 화면 열기")
+                ) {
                     activeTab = (activeTab == .settings) ? .speak : .settings
                 }
                 .keyboardShortcut(",", modifiers: [.command])
 
                 Divider()
 
-                Button("글씨 크게") {
+                Button(en ? "Larger Text" : "글씨 크게") {
                     coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: 1)
                 }
                 .keyboardShortcut("+", modifiers: [.command])
 
-                Button("글씨 작게") {
+                Button(en ? "Smaller Text" : "글씨 작게") {
                     coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: -1)
                 }
                 .keyboardShortcut("-", modifiers: [.command])
 
-                Button("글씨 크기 기본값") {
+                Button(en ? "Reset Text Size" : "글씨 크기 기본값") {
                     coordinator.settings.textSize = .medium
                 }
                 .keyboardShortcut("0", modifiers: [.command])
             }
 
-            CommandMenu("재생") {
-                Button("읽기 시작") {
+            CommandMenu(en ? "Playback" : "재생") {
+                Button(en ? "Speak" : "읽기 시작") {
                     coordinator.speakInputImmediately()
                 }
                 .keyboardShortcut(.return, modifiers: [.command])
 
-                Button("내 스피커로 미리 듣기") {
+                Button(en ? "Local Speaker Preview" : "내 스피커로 미리 듣기") {
                     coordinator.previewInputLocally()
                 }
                 .keyboardShortcut(.return, modifiers: [.command, .option])
 
-                Button("대기열에 추가") {
+                Button(en ? "Add to Queue" : "대기열에 추가") {
                     coordinator.enqueueInput()
                 }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
 
                 Divider()
 
-                Button(coordinator.status.isPaused ? "이어 읽기" : "일시 정지") {
+                Button(coordinator.status.isPaused ? (en ? "Resume" : "이어 읽기") : (en ? "Pause" : "일시 정지")) {
                     coordinator.togglePauseResume()
                 }
                 .keyboardShortcut("p", modifiers: [.command])
                 .disabled(!coordinator.status.isSpeaking && !coordinator.status.isPaused)
 
-                Button("즉시 정지") {
+                Button(en ? "Stop Now" : "즉시 정지") {
                     coordinator.stopSpeakingKeepQueue()
                 }
                 .keyboardShortcut(".", modifiers: [.command])
 
-                Button("대기열 전체 취소 및 정지") {
+                Button(en ? "Cancel All & Clear Queue" : "대기열 전체 취소 및 정지") {
                     coordinator.cancelAllAndClearQueue()
                 }
                 .keyboardShortcut(".", modifiers: [.command, .shift])
 
                 Divider()
 
-                Button("오디오 장치 새로고침") {
+                Button(en ? "Refresh Voices & Devices" : "오디오 장치 새로고침") {
                     coordinator.refreshAudioDevices(isSystemTopologyEvent: false)
                     coordinator.refreshVoices()
                 }
                 .keyboardShortcut("r", modifiers: [.command])
 
-                Button("설치·연결 안내 보기") {
+                Button(en ? "Setup & Call Guide" : "설치·연결 안내 보기") {
                     showSetupGuide = true
                 }
                 .keyboardShortcut("/", modifiers: [.command, .shift])
 
-                Button("iPhone 연동 전화 걸기") {
+                Button(en ? "Dial via iPhone" : "iPhone 연동 전화 걸기") {
                     activeTab = (activeTab == .dial) ? .speak : .dial
                 }
                 .keyboardShortcut("d", modifiers: [.command])
 
-                Button("통화 내용 기록 보기·저장") {
+                Button(en ? "Call Transcript Log" : "통화 내용 기록 보기·저장") {
                     activeTab = (activeTab == .transcript) ? .speak : .transcript
                 }
                 .keyboardShortcut("s", modifiers: [.command])
             }
 
-            CommandMenu("자주 쓰는 문장") {
+            CommandMenu(en ? "Quick Phrases" : "자주 쓰는 문장") {
                 ForEach(1...9, id: \.self) { slot in
                     let phrase = coordinator.quickPhrases.first(where: { $0.shortcutSlot == slot })
-                    Button(phrase.map { "[\(slot)] \($0.title)" } ?? "[\(slot)] 지정되지 않음") {
+                    Button(phrase.map { "[\(slot)] \($0.title)" } ?? "[\(slot)] \(en ? "Unassigned" : "지정되지 않음")") {
                         coordinator.triggerQuickPhrase(slot: slot)
                     }
                     .keyboardShortcut(KeyEquivalent(Character("\(slot)")), modifiers: [.command])

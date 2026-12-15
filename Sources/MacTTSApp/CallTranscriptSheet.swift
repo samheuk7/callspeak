@@ -173,7 +173,7 @@ struct CallTranscriptView: View {
                                     Text(formatTime(entry.timestamp))
                                         .font(.system(size: 11.5, weight: .bold).monospacedDigit())
                                         .foregroundStyle(theme.accentBlue)
-                                    Text(entry.outputMode.shortTitle)
+                                    Text(entry.outputMode.shortTitle(lang: lang))
                                         .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(theme.textPrimary)
                                         .padding(.horizontal, 6)

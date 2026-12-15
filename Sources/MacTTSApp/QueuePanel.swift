@@ -6,6 +6,11 @@ struct QueuePanel: View {
     @ObservedObject var coordinator: TTSCoordinator
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
+    private var lang: AppLanguage { coordinator.settings.appLanguage }
+
+    private func t(_ ko: String, _ en: String) -> String {
+        L10n.t(ko, en, lang: lang)
+    }
 
     var body: some View {
         let isEmpty = coordinator.activeItem == nil && coordinator.queue.isEmpty
@@ -15,7 +20,7 @@ struct QueuePanel: View {
                 Image(systemName: "text.line.first.and.arrowtriangle.forward")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
-                Text("재생 대기열")
+                Text(t("재생 대기열", "Playback Queue"))
                     .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
                 Text("\(coordinator.queue.count)")
@@ -34,19 +39,18 @@ struct QueuePanel: View {
                 Spacer()
 
                 if isEmpty {
-                    Text("⌘⇧↩ 로 예약")
+                    Text(t("⌘⇧↩ 로 예약", "⌘⇧↩ to queue"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(theme.textMuted)
                 } else {
                     Button(role: .destructive) {
                         coordinator.cancelAllAndClearQueue()
                     } label: {
-                        Text("모두 비우기")
+                        Text(t("모두 비우기", "Clear All"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(theme.dangerText)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("재생 대기열 전체 취소 및 정지")
                 }
             }
 
@@ -63,7 +67,7 @@ struct QueuePanel: View {
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(theme.textPrimary)
                                         .lineLimit(1)
-                                    Text("재생 중 · \(current.outputMode.shortTitle)")
+                                    Text("\(t("재생 중", "Speaking")) · \(current.outputMode.shortTitle(lang: lang))")
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundStyle(theme.textSecondary)
                                 }
@@ -90,7 +94,7 @@ struct QueuePanel: View {
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(theme.textPrimary)
                                         .lineLimit(1)
-                                    Text("대기 · \(item.outputMode.shortTitle)")
+                                    Text("\(t("대기", "Queued")) · \(item.outputMode.shortTitle(lang: lang))")
                                         .font(.system(size: 11.5))
                                         .foregroundStyle(theme.textSecondary)
                                 }
@@ -103,7 +107,6 @@ struct QueuePanel: View {
                                         .foregroundStyle(theme.textMuted)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("대기열 항목 \(idx + 1) 삭제")
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
