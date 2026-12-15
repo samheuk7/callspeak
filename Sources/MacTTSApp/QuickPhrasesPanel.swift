@@ -9,50 +9,65 @@ struct QuickPhrasesPanel: View {
     @State private var showNewPhraseSheet = false
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("사용자가 등록한 문장만 로컬에 보관됩니다.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        showNewPhraseSheet = true
-                    } label: {
-                        Label("문장 등록", systemImage: "plus")
+        AppleCard(
+            title: "자주 쓰는 문장 (⌘1~⌘9)",
+            systemImage: "bolt.fill",
+            badgeColor: .orange,
+            trailing: {
+                Button {
+                    showNewPhraseSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text("추가")
+                            .font(.system(size: 11.5, weight: .semibold))
                     }
-                    .controlSize(.small)
-                    .accessibilityLabel("새 자주 쓰는 문장 등록")
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                    .foregroundStyle(Color.accentColor)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("새 자주 쓰는 문장 등록")
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("등록한 문장만 로컬에 보관되며, 메인 창 상단 칩과 ⌘1~9 단축키로 즉시 읽을 수 있습니다.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if coordinator.quickPhrases.isEmpty {
-                    VStack(spacing: 6) {
-                        Text("등록된 자주 쓰는 문장이 없습니다.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Text("인사말이나 안내 문구를 등록하고 Command+1~9 단축키로 바로 읽을 수 있습니다.")
-                            .font(.caption)
+                    VStack(spacing: 5) {
+                        Image(systemName: "text.bubble")
+                            .font(.system(size: 20))
                             .foregroundStyle(.tertiary)
-                            .multilineTextAlignment(.center)
+                        Text("등록된 자주 쓰는 문장이 없습니다")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 14)
+                    .background(Color.primary.opacity(0.03))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 7) {
                         ForEach(coordinator.quickPhrases) { phrase in
                             HStack(spacing: 8) {
                                 if let slot = phrase.shortcutSlot {
                                     Text("⌘\(slot)")
-                                        .font(.caption.monospacedDigit().weight(.semibold))
+                                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(Color.accentColor)
                                         .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.accentColor.opacity(0.16))
-                                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                                        .padding(.vertical, 2.5)
+                                        .background(Color.accentColor.opacity(0.14))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(phrase.title)
-                                        .font(.callout.weight(.medium))
+                                        .font(.system(size: 12.5, weight: .semibold))
                                         .lineLimit(1)
                                     Text(phrase.text)
                                         .font(.caption)
@@ -66,9 +81,12 @@ struct QuickPhrasesPanel: View {
                                     coordinator.speakTextImmediately(phrase.text)
                                 } label: {
                                     Image(systemName: "play.fill")
+                                        .font(.system(size: 10.5))
+                                        .frame(width: 24, height: 24)
+                                        .background(Circle().fill(Color.accentColor.opacity(0.14)))
+                                        .foregroundStyle(Color.accentColor)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(.plain)
                                 .help("즉시 읽기")
                                 .accessibilityLabel("\(phrase.title) 즉시 읽기")
 
@@ -76,9 +94,12 @@ struct QuickPhrasesPanel: View {
                                     coordinator.enqueueText(phrase.text)
                                 } label: {
                                     Image(systemName: "text.badge.plus")
+                                        .font(.system(size: 11))
+                                        .frame(width: 24, height: 24)
+                                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                                        .foregroundStyle(.primary)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(.plain)
                                 .help("대기열에 추가")
                                 .accessibilityLabel("\(phrase.title) 대기열에 추가")
 
@@ -86,6 +107,8 @@ struct QuickPhrasesPanel: View {
                                     editingPhrase = phrase
                                 } label: {
                                     Image(systemName: "pencil")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 편집")
@@ -94,22 +117,20 @@ struct QuickPhrasesPanel: View {
                                     coordinator.deleteQuickPhrase(phrase.id)
                                 } label: {
                                     Image(systemName: "trash")
-                                        .foregroundStyle(.red)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.red.opacity(0.85))
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("\(phrase.title) 삭제")
                             }
-                            .padding(8)
-                            .background(Color(nsColor: .controlBackgroundColor))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color.primary.opacity(0.035))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
                 }
             }
-            .padding(.top, 4)
-        } label: {
-            Label("자주 쓰는 문장 및 단축키 (⌘1~⌘9)", systemImage: "bolt.circle.fill")
-                .font(.headline)
         }
         .sheet(isPresented: $showNewPhraseSheet) {
             QuickPhraseEditorSheet(
@@ -166,18 +187,19 @@ struct QuickPhraseEditorSheet: View {
             TextField("제목 (예: 잠시만 기다려 주세요)", text: $title)
                 .textFieldStyle(.roundedBorder)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text("읽을 문장")
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.medium))
                 TextEditor(text: $text)
                     .font(.body)
+                    .scrollContentBackground(.hidden)
                     .frame(minHeight: 100)
-                    .padding(6)
+                    .padding(8)
                     .background(Color(nsColor: .textBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                     )
             }
 

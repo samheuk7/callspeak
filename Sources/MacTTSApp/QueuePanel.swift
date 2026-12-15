@@ -5,80 +5,116 @@ struct QueuePanel: View {
     @ObservedObject var coordinator: TTSCoordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("재생 대기열 (\(coordinator.queue.count))", systemImage: "list.bullet.rectangle")
-                    .font(.headline)
+        let isEmpty = coordinator.activeItem == nil && coordinator.queue.isEmpty
+
+        VStack(alignment: .leading, spacing: isEmpty ? 0 : 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text("재생 대기열")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("\(coordinator.queue.count)")
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(coordinator.queue.isEmpty ? Color.secondary : Color.accentColor)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        Capsule().fill(
+                            coordinator.queue.isEmpty
+                                ? Color.primary.opacity(0.06)
+                                : Color.accentColor.opacity(0.14)
+                        )
+                    )
+
                 Spacer()
-                Button(role: .destructive) {
-                    coordinator.cancelAllAndClearQueue()
-                } label: {
-                    Label("대기열 전체 취소", systemImage: "trash")
+
+                if isEmpty {
+                    Text("⌘⇧↩ 로 예약")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                } else {
+                    Button(role: .destructive) {
+                        coordinator.cancelAllAndClearQueue()
+                    } label: {
+                        Text("모두 비우기")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("재생 대기열 전체 취소 및 정지")
                 }
-                .controlSize(.small)
-                .disabled(coordinator.queue.isEmpty && !coordinator.status.isActive)
-                .accessibilityLabel("재생 대기열 전체 취소 및 정지")
             }
 
-            if coordinator.activeItem == nil && coordinator.queue.isEmpty {
-                Text("대기 중인 문장이 없습니다. '대기열 추가'(Command+Shift+Return)로 여러 문장을 순서대로 예약할 수 있습니다.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            } else {
+            if !isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         if let current = coordinator.activeItem {
-                            HStack(spacing: 8) {
-                                Image(systemName: coordinator.status.isPaused ? "pause.fill" : "speaker.wave.2.fill")
-                                    .foregroundStyle(.green)
+                            HStack(spacing: 9) {
+                                Image(systemName: coordinator.status.isPaused ? "pause.circle.fill" : "speaker.wave.2.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(coordinator.status.isPaused ? .orange : .green)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(current.shortPreview)
-                                        .font(.callout.weight(.semibold))
+                                        .font(.system(size: 12.5, weight: .semibold))
                                         .lineLimit(1)
-                                    Text("현재 재생 중 · \(current.outputMode.shortTitle)")
-                                        .font(.caption2)
+                                    Text("재생 중 · \(current.outputMode.shortTitle)")
+                                        .font(.system(size: 10.5))
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
-                            .padding(8)
-                            .background(Color.green.opacity(0.1))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color.green.opacity(0.09))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
 
                         ForEach(Array(coordinator.queue.enumerated()), id: \.element.id) { idx, item in
-                            HStack(spacing: 8) {
+                            HStack(spacing: 9) {
                                 Text("\(idx + 1)")
-                                    .font(.caption.monospacedDigit())
+                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 20)
+                                    .frame(width: 18)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.shortPreview)
-                                        .font(.callout)
+                                        .font(.system(size: 12.5))
                                         .lineLimit(1)
-                                    Text("대기 중 · \(item.outputMode.shortTitle)")
-                                        .font(.caption2)
+                                    Text("대기 · \(item.outputMode.shortTitle)")
+                                        .font(.system(size: 10.5))
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Button {
                                     coordinator.removeQueueItem(item.id)
                                 } label: {
-                                    Image(systemName: "xmark.circle")
-                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.tertiary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("대기열 항목 \(idx + 1) 삭제")
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(Color(nsColor: .controlBackgroundColor))
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Color.primary.opacity(0.04))
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
                     }
                 }
+                .frame(maxHeight: 150)
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, isEmpty ? 11 : 13)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .shadow(color: .black.opacity(0.035), radius: 5, x: 0, y: 1)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.075), lineWidth: 1)
+        )
     }
 }

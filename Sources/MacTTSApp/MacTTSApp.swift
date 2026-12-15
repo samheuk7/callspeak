@@ -22,7 +22,7 @@ struct MacTTSDesktopApp: App {
     @State private var showSettings = false
 
     var body: some Scene {
-        WindowGroup("CallSpeak — 범용 통화 지원 macOS 음성 읽기") {
+        WindowGroup("CallSpeak") {
             MainView(
                 coordinator: coordinator,
                 showSetupGuide: $showSetupGuide,
@@ -40,6 +40,7 @@ struct MacTTSDesktopApp: App {
                     .frame(minWidth: 720, minHeight: 580)
             }
         }
+        .windowToolbarStyle(.unified)
         .defaultSize(width: 600, height: 660)
         .commands {
             CommandGroup(replacing: .appSettings) {
