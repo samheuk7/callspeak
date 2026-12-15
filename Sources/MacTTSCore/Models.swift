@@ -1,0 +1,384 @@
+import AVFoundation
+import CoreAudio
+import Foundation
+
+public enum OutputMode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case localPreview
+    case callTTSOnly
+    case callMixedWithMic
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .localPreview:
+            return "내 스피커로 미리 듣기"
+        case .callTTSOnly:
+            return "통화 전달 (TTS 전용)"
+        case .callMixedWithMic:
+            return "통화 전달 (마이크 + TTS 혼합)"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .localPreview:
+            return "미리 듣기"
+        case .callTTSOnly:
+            return "TTS 전용"
+        case .callMixedWithMic:
+            return "마이크 혼합"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .localPreview:
+            return "내 스피커·헤드폰으로만 재생합니다. 통화 상대방에게는 전달되지 않습니다."
+        case .callTTSOnly:
+            return "실제 마이크를 차단하고 TTS 음성만 가상 오디오 장치(통화 마이크)로 전달합니다."
+        case .callMixedWithMic:
+            return "실제 마이크 음성과 TTS 음성을 함께 혼합해 가상 오디오 장치로 전달합니다."
+        }
+    }
+
+    public var sendsToCall: Bool {
+        self != .localPreview
+    }
+
+    public var usesRealMicrophone: Bool {
+        self == .callMixedWithMic
+    }
+}
+
+public enum PlaybackStatus: Equatable, Sendable {
+    case idle
+    case preparing
+    case speaking(preview: String, chunkIndex: Int, totalChunks: Int)
+    case paused(preview: String)
+    case completed
+    case deviceInterrupted(String)
+    case error(String)
+
+    public var label: String {
+        switch self {
+        case .idle:
+            return "대기 중"
+        case .preparing:
+            return "음성 준비 중…"
+        case .speaking(_, let idx, let total):
+            if total > 1 {
+                return "재생 중 (\(idx)/\(total) 구간)"
+            }
+            return "재생 중"
+        case .paused:
+            return "일시 정지됨"
+        case .completed:
+            return "재생 완료"
+        case .deviceInterrupted(let msg):
+            return "장치 변경으로 중단: \(msg)"
+        case .error(let msg):
+            return "오류: \(msg)"
+        }
+    }
+
+    public var isSpeaking: Bool {
+        if case .speaking = self { return true }
+        return false
+    }
+
+    public var isPaused: Bool {
+        if case .paused = self { return true }
+        return false
+    }
+
+    public var isActive: Bool {
+        switch self {
+        case .preparing, .speaking, .paused:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+public enum VoiceLanguageFilter: String, CaseIterable, Codable, Identifiable, Sendable {
+    case koreanAndEnglish
+    case koreanOnly
+    case englishOnly
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .koreanAndEnglish: return "한국어 · 영어"
+        case .koreanOnly: return "한국어"
+        case .englishOnly: return "영어"
+        }
+    }
+}
+
+public enum VoiceQualityTier: Int, Comparable, Codable, Sendable {
+    case compactDefault = 1
+    case enhanced = 2
+    case premium = 3
+
+    public static func < (lhs: VoiceQualityTier, rhs: VoiceQualityTier) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+
+    public var badgeText: String {
+        switch self {
+        case .compactDefault:
+            return "기본 · 오프라인"
+        case .enhanced:
+            return "향상됨 · 오프라인"
+        case .premium:
+            return "프리미엄 · 오프라인"
+        }
+    }
+
+    public var isHighQualityDownloaded: Bool {
+        self == .enhanced || self == .premium
+    }
+}
+
+public struct VoiceInfo: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+    public let language: String
+    public let quality: VoiceQualityTier
+    public let isNovelty: Bool
+
+    public init(
+        id: String,
+        name: String,
+        language: String,
+        quality: VoiceQualityTier,
+        isNovelty: Bool
+    ) {
+        self.id = id
+        self.name = name
+        self.language = language
+        self.quality = quality
+        self.isNovelty = isNovelty
+    }
+
+    public var isKorean: Bool {
+        language.lowercased().hasPrefix("ko")
+    }
+
+    public var isEnglish: Bool {
+        language.lowercased().hasPrefix("en")
+    }
+
+    public var languageLabel: String {
+        switch language {
+        case "ko-KR": return "한국어 (대한민국)"
+        case "en-US": return "영어 (미국)"
+        case "en-GB": return "영어 (영국)"
+        case "en-AU": return "영어 (호주)"
+        case "en-IE": return "영어 (아일랜드)"
+        case "en-IN": return "영어 (인도)"
+        case "en-ZA": return "영어 (남아공)"
+        default:
+            return Locale(identifier: "ko_KR").localizedString(forIdentifier: language) ?? language
+        }
+    }
+
+    public var displayTitle: String {
+        let noveltyTag = isNovelty ? " [특수효과]" : ""
+        return "\(name) — \(languageLabel) (\(quality.badgeText))\(noveltyTag)"
+    }
+}
+
+public enum KoreanVoiceAvailability: Equatable, Sendable {
+    case missing
+    case compactOnly(voices: [String])
+    case highQualityInstalled(voices: [String])
+
+    public var title: String {
+        switch self {
+        case .missing:
+            return "한국어 음성이 설치되어 있지 않습니다"
+        case .compactOnly(let voices):
+            return "기본 오프라인 한국어 음성 사용 가능 (\(voices.joined(separator: ", ")))"
+        case .highQualityInstalled(let voices):
+            return "고품질 오프라인 한국어 음성 설치됨 (\(voices.joined(separator: ", ")))"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .missing:
+            return "시스템 설정 > 손쉬운 사용 > 읽기 및 말하기(또는 말하기 콘텐츠)에서 한국어 음성을 다운로드해야 합니다. 다운로드 후에는 인터넷 없이 오프라인으로 사용할 수 있습니다."
+        case .compactOnly:
+            return "현재 기본 내장 음성으로 인터넷 없이 즉시 읽을 수 있습니다. 더 자연스러운 음성이 필요하면 macOS 설정에서 '유나(향상됨)' 또는 '소라(프리미엄)' 음성을 추가 다운로드하세요(다운로드 후 오프라인 사용 가능)."
+        case .highQualityInstalled:
+            return "향상됨/프리미엄 한국어 음성이 로컬에 설치되어 있어 인터넷 연결 없이 자연스럽게 재생됩니다."
+        }
+    }
+}
+
+public struct AudioDeviceInfo: Identifiable, Hashable, Sendable {
+    public let deviceID: AudioDeviceID
+    public let uid: String
+    public let name: String
+    public let inputChannels: Int
+    public let outputChannels: Int
+    public let transportType: UInt32
+    public let isVirtual: Bool
+    public let isDefaultOutput: Bool
+    public let isDefaultInput: Bool
+
+    public var id: String { uid }
+
+    public init(
+        deviceID: AudioDeviceID,
+        uid: String,
+        name: String,
+        inputChannels: Int,
+        outputChannels: Int,
+        transportType: UInt32,
+        isVirtual: Bool,
+        isDefaultOutput: Bool,
+        isDefaultInput: Bool
+    ) {
+        self.deviceID = deviceID
+        self.uid = uid
+        self.name = name
+        self.inputChannels = inputChannels
+        self.outputChannels = outputChannels
+        self.transportType = transportType
+        self.isVirtual = isVirtual
+        self.isDefaultOutput = isDefaultOutput
+        self.isDefaultInput = isDefaultInput
+    }
+
+    public var canOutput: Bool { outputChannels > 0 }
+    public var canInput: Bool { inputChannels > 0 }
+    public var isBidirectionalVirtual: Bool { isVirtual && canInput && canOutput }
+
+    public var isBuiltInSpeaker: Bool {
+        let lower = (uid + " " + name).lowercased()
+        return transportType == kAudioDeviceTransportTypeBuiltIn && canOutput &&
+            (lower.contains("speaker") || lower.contains("스피커"))
+    }
+
+    public var isBuiltInMic: Bool {
+        let lower = (uid + " " + name).lowercased()
+        return transportType == kAudioDeviceTransportTypeBuiltIn && canInput &&
+            (lower.contains("mic") || lower.contains("마이크"))
+    }
+
+    public var displayLabel: String {
+        var tags: [String] = []
+        if isVirtual { tags.append("가상") }
+        if isDefaultOutput && canOutput { tags.append("기본 출력") }
+        if isDefaultInput && canInput { tags.append("기본 입력") }
+        if tags.isEmpty { return name }
+        return "\(name) [\(tags.joined(separator: "·"))]"
+    }
+}
+
+public struct QuickPhrase: Identifiable, Codable, Hashable, Sendable {
+    public let id: UUID
+    public var title: String
+    public var text: String
+    public var shortcutSlot: Int? // 1...9 -> Cmd+1 ... Cmd+9
+
+    public init(id: UUID = UUID(), title: String, text: String, shortcutSlot: Int? = nil) {
+        self.id = id
+        self.title = title
+        self.text = text
+        self.shortcutSlot = shortcutSlot
+    }
+}
+
+public struct QueueItem: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let text: String
+    public let voiceIdentifier: String?
+    public let rate: Float
+    public let volume: Float
+    public let outputMode: OutputMode
+    public let createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        text: String,
+        voiceIdentifier: String?,
+        rate: Float,
+        volume: Float,
+        outputMode: OutputMode,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.text = text
+        self.voiceIdentifier = voiceIdentifier
+        self.rate = rate
+        self.volume = volume
+        self.outputMode = outputMode
+        self.createdAt = createdAt
+    }
+
+    public var shortPreview: String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count <= 42 { return trimmed }
+        return String(trimmed.prefix(42)) + "…"
+    }
+}
+
+public struct FeedbackGuardResult: Equatable, Sendable {
+    public let isBlocked: Bool
+    public let blockingReason: String?
+    public let warnings: [String]
+
+    public init(isBlocked: Bool, blockingReason: String?, warnings: [String]) {
+        self.isBlocked = isBlocked
+        self.blockingReason = blockingReason
+        self.warnings = warnings
+    }
+
+    public static let clear = FeedbackGuardResult(isBlocked: false, blockingReason: nil, warnings: [])
+}
+
+public struct AppSettings: Codable, Equatable, Sendable {
+    public var selectedVoiceIdentifier: String?
+    public var rate: Float
+    public var ttsVolume: Float
+    public var micVolume: Float
+    public var outputMode: OutputMode
+    public var selectedVirtualDeviceUID: String?
+    public var selectedMonitorDeviceUID: String?
+    public var selectedMicDeviceUID: String?
+    public var enableMonitoring: Bool
+    public var voiceFilter: VoiceLanguageFilter
+    public var showNoveltyVoices: Bool
+
+    public init(
+        selectedVoiceIdentifier: String? = nil,
+        rate: Float = AVSpeechUtteranceDefaultSpeechRate,
+        ttsVolume: Float = 0.9,
+        micVolume: Float = 0.85,
+        outputMode: OutputMode = .localPreview,
+        selectedVirtualDeviceUID: String? = nil,
+        selectedMonitorDeviceUID: String? = nil,
+        selectedMicDeviceUID: String? = nil,
+        enableMonitoring: Bool = true,
+        voiceFilter: VoiceLanguageFilter = .koreanAndEnglish,
+        showNoveltyVoices: Bool = false
+    ) {
+        self.selectedVoiceIdentifier = selectedVoiceIdentifier
+        self.rate = rate
+        self.ttsVolume = ttsVolume
+        self.micVolume = micVolume
+        self.outputMode = outputMode
+        self.selectedVirtualDeviceUID = selectedVirtualDeviceUID
+        self.selectedMonitorDeviceUID = selectedMonitorDeviceUID
+        self.selectedMicDeviceUID = selectedMicDeviceUID
+        self.enableMonitoring = enableMonitoring
+        self.voiceFilter = voiceFilter
+        self.showNoveltyVoices = showNoveltyVoices
+    }
+}

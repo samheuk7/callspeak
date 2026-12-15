@@ -1,0 +1,11 @@
+# SwiftPM & Build Artifacts
+.build/
+build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+
+# macOS Metadata
+.DS_Store
+._*
