@@ -3,7 +3,7 @@
 > **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)** · **[💖 Sponsor on GitHub](https://github.com/sponsors/samheuk7)**
 
 > **Project Mission**  
-> **CallSpeak** is a source-available accessibility project started by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—originally engineered with first-class **Intel Mac (`x86_64`)** support and now expanded across Apple Silicon macOS, Windows, and Linux. *(Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
+> **CallSpeak** is a source-available accessibility project created by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—specifically targeting **Intel Macs (`x86_64`)**, **Windows (`x64`)**, and **Linux (`x64`)** where Apple Silicon's built-in Live Captions / Live Speech features are unavailable. *(Apple Silicon `arm64` binaries are intentionally excluded since macOS provides native features there. Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
 
 CallSpeak lets you type or speak Korean/English sentences, speak them into phone or video calls via a virtual microphone using offline OS speech synthesis, and on macOS provides **real-time incoming caller speech-to-text captions**, **MacBook microphone voice-to-text dictation**, and **automatic call detection & mode switching** in one compact window.
 
@@ -60,7 +60,7 @@ git clone https://github.com/samheuk7/callspeak.git
 cd callspeak
 ```
 
-### macOS (Native SwiftUI App + BlackHole 2ch)
+### Intel macOS (`x86_64` · Native SwiftUI App + BlackHole 2ch)
 ```sh
 ./scripts/install-macos.sh
 ```

@@ -104,42 +104,17 @@ jobs:
             dist/CallSpeak-*-linux-*.tar.gz
             dist/SHA256SUMS-linux.txt
 
-  package-macos:
-    name: Package macOS Installers (.dmg / .pkg)
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Determine release version
-        id: ver
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Build CallSpeak.app & macOS Installers (.dmg / .pkg)
-        run: VERSION="${{ steps.ver.outputs.version }}" ./scripts/package-macos.sh
-      - name: Upload macOS Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: CallSpeak-macOS
-          path: |
-            dist/CallSpeak-*-macos-*.dmg
-            dist/CallSpeak-*-macos-*.pkg
-            dist/SHA256SUMS-macos-*.txt
-
   publish-release:
-    name: Attach Multi-OS Installers to GitHub Release
+    name: Attach Windows & Linux Installers to GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ package-windows, package-linux, package-macos ]
+    needs: [ package-windows, package-linux ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
-      - name: Upload all OS installer packages to GitHub Release
+      - name: Upload Windows & Linux installer packages to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -148,6 +123,6 @@ jobs:
             gh release create "$TAG" \
               --repo "${GITHUB_REPOSITORY}" \
               --title "CallSpeak ${TAG}" \
-              --notes "CallSpeak ${TAG} — macOS (.dmg / .pkg), Windows (.exe / .zip), Linux (.deb / .tar.gz) multi-OS installer packages."
+              --notes "CallSpeak ${TAG} — Intel macOS (x86_64), Windows (x64), and Linux (x64) all-in-one installer packages."
           fi
           gh release upload "$TAG" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
