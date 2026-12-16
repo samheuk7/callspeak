@@ -342,11 +342,15 @@ struct MainView: View {
 
     private var leftWorkspaceColumn: some View {
         let composerExpanded = coordinator.isSectionExpanded("speak.composer")
+        let captionsExpanded = coordinator.isSectionExpanded("speak.captions")
         return VStack(alignment: .leading, spacing: 6) {
             composerCard
+                .frame(maxHeight: composerExpanded ? .infinity : nil)
                 .layoutPriority(composerExpanded ? 1 : 0)
 
             LiveCaptionCard(coordinator: coordinator)
+                .frame(maxHeight: captionsExpanded ? .infinity : nil)
+                .layoutPriority(captionsExpanded ? 1 : 0)
 
             if !coordinator.quickPhrases.isEmpty {
                 quickPhraseStrip
@@ -356,7 +360,7 @@ struct MainView: View {
 
             QueuePanel(coordinator: coordinator)
 
-            if !composerExpanded {
+            if !composerExpanded && !captionsExpanded {
                 Spacer(minLength: 0)
             }
         }
@@ -582,7 +586,7 @@ struct MainView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .frame(minHeight: 96, maxHeight: .infinity)
+            .frame(minHeight: 82, maxHeight: .infinity)
             .clipped()
             }
         }
