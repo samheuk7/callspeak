@@ -79,13 +79,14 @@ struct AppTheme {
     }
 }
 
-/// High-contrast Apple HIG card container.
+/// High-contrast Apple HIG card container with optional compact collapse/expand disclosure header.
 struct AppleCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let title: String?
     let systemImage: String?
     let badgeColor: Color
+    let isExpanded: Binding<Bool>?
     let trailing: AnyView?
     @ViewBuilder let content: () -> Content
 
@@ -93,11 +94,13 @@ struct AppleCard<Content: View>: View {
         title: String? = nil,
         systemImage: String? = nil,
         badgeColor: Color = .accentColor,
+        isExpanded: Binding<Bool>? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.systemImage = systemImage
         self.badgeColor = badgeColor
+        self.isExpanded = isExpanded
         self.trailing = nil
         self.content = content
     }
@@ -106,53 +109,102 @@ struct AppleCard<Content: View>: View {
         title: String,
         systemImage: String,
         badgeColor: Color = .accentColor,
+        isExpanded: Binding<Bool>? = nil,
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.systemImage = systemImage
         self.badgeColor = badgeColor
+        self.isExpanded = isExpanded
         self.trailing = AnyView(trailing())
         self.content = content
     }
 
+    private var expandedValue: Bool {
+        isExpanded?.wrappedValue ?? true
+    }
+
     var body: some View {
         let theme = AppTheme(colorScheme: colorScheme)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: expandedValue ? 8 : 0) {
             if let title {
-                HStack(spacing: 8) {
-                    if let systemImage {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(badgeColor)
-                                .frame(width: 24, height: 24)
-                            Image(systemName: systemImage)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.white)
+                HStack(spacing: 7) {
+                    Button {
+                        if let isExpanded {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                isExpanded.wrappedValue.toggle()
+                            }
                         }
+                    } label: {
+                        HStack(spacing: 7) {
+                            if isExpanded != nil {
+                                Image(systemName: expandedValue ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(theme.textSecondary)
+                                    .frame(width: 11)
+                            }
+                            if let systemImage {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                        .fill(badgeColor)
+                                        .frame(width: 21, height: 21)
+                                    Image(systemName: systemImage)
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            Text(title)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    Text(title)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer()
+                    .buttonStyle(.plain)
+                    .disabled(isExpanded == nil)
+
                     if let trailing {
                         trailing
                     }
                 }
             }
 
-            content()
+            if expandedValue {
+                content()
+            }
         }
-        .padding(14)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
-                .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 6, x: 0, y: 2)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(theme.border, lineWidth: 1)
         )
+    }
+}
+
+/// Reusable compact collapse chevron indicator for custom card headers.
+struct CollapseChevronButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let expanded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let theme = AppTheme(colorScheme: colorScheme)
+        Button(action: action) {
+            Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(theme.textSecondary)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(theme.controlFill))
+        }
+        .buttonStyle(.plain)
     }
 }
 

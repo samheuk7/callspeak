@@ -15,8 +15,16 @@ struct AudioRoutingPanel: View {
     }
 
     var body: some View {
-        AppleCard(title: t("오디오 출력 및 통화 연결", "Audio Output & Call Routing"), systemImage: "phone.connection.fill", badgeColor: .teal) {
-            VStack(alignment: .leading, spacing: 12) {
+        AppleCard(
+            title: t("오디오 출력 및 통화 연결", "Audio Output & Call Routing"),
+            systemImage: "phone.connection.fill",
+            badgeColor: .teal,
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.audio") },
+                set: { coordinator.setSectionExpanded("settings.audio", $0) }
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 9) {
                 Picker("Output Mode", selection: $coordinator.settings.outputMode) {
                     ForEach(OutputMode.allCases) { mode in
                         Text(mode.shortTitle(lang: lang)).tag(mode)

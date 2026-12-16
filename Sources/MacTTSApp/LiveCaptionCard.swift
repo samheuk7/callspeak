@@ -22,42 +22,61 @@ struct LiveCaptionCard: View {
         coordinator.captionStatus.isActive
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            // Header Row: Fixed height so toggling Listen/Stop or audio waveform never shifts layout
-            HStack(spacing: 6) {
-                ZStack {
-                    if coordinator.captionStatus.isListening {
-                        LiveWaveformBars(
-                            level: coordinator.incomingAudioLevel,
-                            active: true,
-                            tint: Color(red: 0.10, green: 0.68, blue: 0.32)
-                        )
-                    } else {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                .fill(isActive ? Color.orange : Color(red: 0.08, green: 0.62, blue: 0.36))
-                                .frame(width: 20, height: 20)
-                            Image(systemName: "captions.bubble.fill")
-                                .font(.system(size: 10.5, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                }
-                .frame(width: 24, height: 22)
+    private var isExpanded: Bool {
+        coordinator.isSectionExpanded("speak.captions")
+    }
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(t("상대방 실시간 자막", "Live Caller Captions"))
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    Text(captionSubtitleText)
-                        .font(.system(size: 10.5, weight: isActive ? .semibold : .regular))
-                        .foregroundStyle(isActive ? Color(red: 0.09, green: 0.60, blue: 0.30) : theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+    var body: some View {
+        VStack(alignment: .leading, spacing: isExpanded ? 5 : 0) {
+            // Header Row: Clickable title to collapse/expand + Language Pill + Start/Stop Button
+            HStack(spacing: 5) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        coordinator.toggleSection("speak.captions")
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(theme.textSecondary)
+                            .frame(width: 10)
+
+                        ZStack {
+                            if coordinator.captionStatus.isListening {
+                                LiveWaveformBars(
+                                    level: coordinator.incomingAudioLevel,
+                                    active: true,
+                                    tint: Color(red: 0.10, green: 0.68, blue: 0.32)
+                                )
+                            } else {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(isActive ? Color.orange : Color(red: 0.08, green: 0.62, blue: 0.36))
+                                        .frame(width: 19, height: 19)
+                                    Image(systemName: "captions.bubble.fill")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                        }
+                        .frame(width: 22, height: 20)
+
+                        VStack(alignment: .leading, spacing: 0.5) {
+                            Text(t("상대방 실시간 자막", "Live Caller Captions"))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(1)
+                            Text(captionSubtitleText)
+                                .font(.system(size: 10, weight: isActive ? .semibold : .regular))
+                                .foregroundStyle(isActive ? Color(red: 0.09, green: 0.60, blue: 0.30) : theme.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.plain)
 
                 // Quick Language Switch Pill (한국어 / EN)
                 Button {
@@ -97,121 +116,124 @@ struct LiveCaptionCard: View {
                 .help(t("상대방 음성 실시간 자막 시작/중지 (⌘L)", "Start/stop live caller captions (⌘L)"))
             }
 
-            // Permission or Error Alert Banner
-            if case .permissionRequired(let msg) = coordinator.captionStatus {
-                permissionBanner(message: msg, isSpeech: msg.contains("음성 인식") || msg.lowercased().contains("speech"))
-            } else if case .error(let msg) = coordinator.captionStatus {
-                errorBanner(message: msg)
-            }
+            if isExpanded {
+                // Permission or Error Alert Banner
+                if case .permissionRequired(let msg) = coordinator.captionStatus {
+                    permissionBanner(message: msg, isSpeech: msg.contains("음성 인식") || msg.lowercased().contains("speech"))
+                } else if case .error(let msg) = coordinator.captionStatus {
+                    errorBanner(message: msg)
+                }
 
-            // Stable Fixed-Height Live Captions Scroll Area
-            // Never expands or collapses as text streams in, so surrounding cards and the window stay rock-steady.
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(coordinator.recentRemoteCaptions) { entry in
-                            Text(entry.text)
-                                .font(.system(size: max(12, captionFontSize - 1.5), weight: .regular))
-                                .foregroundStyle(theme.textSecondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
-                                .id(entry.id)
-                        }
-
-                        if !coordinator.liveCaptionText.isEmpty {
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                Circle()
-                                    .fill(Color(red: 0.10, green: 0.68, blue: 0.32))
-                                    .frame(width: 6.5, height: 6.5)
-                                Text(coordinator.liveCaptionText)
-                                    .font(.system(size: captionFontSize, weight: .semibold))
-                                    .foregroundStyle(theme.textPrimary)
+                // Stable Fixed-Height Live Captions Scroll Area
+                // Never expands or collapses as text streams in, so surrounding cards and the window stay rock-steady.
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(coordinator.recentRemoteCaptions) { entry in
+                                Text(entry.text)
+                                    .font(.system(size: max(12, captionFontSize - 1.5), weight: .regular))
+                                    .foregroundStyle(theme.textSecondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .textSelection(.enabled)
+                                    .id(entry.id)
                             }
-                            .id("live-partial-anchor")
-                        } else if coordinator.recentRemoteCaptions.isEmpty {
-                            Text(
-                                isActive
-                                    ? t(
-                                        "상대방이 말하면 이곳에 실시간으로 텍스트가 표시됩니다…",
-                                        "Caller's speech will appear here in real time…"
-                                    )
-                                    : t(
-                                        "전화 통화 중 '듣기 시작(⌘L)'을 누르면 상대방 음성이 실시간 텍스트로 표시됩니다.",
-                                        "Press 'Listen (⌘L)' during a call to transcribe the other party's voice in real time."
-                                    )
+
+                            if !coordinator.liveCaptionText.isEmpty {
+                                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                    Circle()
+                                        .fill(Color(red: 0.10, green: 0.68, blue: 0.32))
+                                        .frame(width: 6, height: 6)
+                                    Text(coordinator.liveCaptionText)
+                                        .font(.system(size: captionFontSize, weight: .semibold))
+                                        .foregroundStyle(theme.textPrimary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .textSelection(.enabled)
+                                }
+                                .id("live-partial-anchor")
+                            } else if coordinator.recentRemoteCaptions.isEmpty {
+                                Text(
+                                    isActive
+                                        ? t(
+                                            "상대방이 말하면 이곳에 실시간으로 텍스트가 표시됩니다…",
+                                            "Caller's speech will appear here in real time…"
+                                        )
+                                        : t(
+                                            "전화 통화 중 '듣기 시작(⌘L)'을 누르면 상대방 음성이 실시간 텍스트로 표시됩니다.",
+                                            "Press 'Listen (⌘L)' during a call to transcribe the other party's voice in real time."
+                                        )
+                                )
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(theme.textMuted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .id("live-partial-anchor")
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                    }
+                    .frame(height: 82)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(theme.editorBg)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                isActive ? Color(red: 0.10, green: 0.66, blue: 0.34).opacity(0.55) : theme.border,
+                                lineWidth: isActive ? 1.5 : 1
                             )
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(theme.textMuted)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id("live-partial-anchor")
+                    )
+                    .onChange(of: coordinator.liveCaptionText) { _ in
+                        proxy.scrollTo("live-partial-anchor", anchor: .bottom)
+                    }
+                    .onChange(of: coordinator.recentRemoteCaptions.count) { _ in
+                        if let last = coordinator.recentRemoteCaptions.last {
+                            proxy.scrollTo(last.id, anchor: .bottom)
                         }
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 7)
                 }
-                .frame(height: 88)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(theme.editorBg)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(
-                            isActive ? Color(red: 0.10, green: 0.66, blue: 0.34).opacity(0.55) : theme.border,
-                            lineWidth: isActive ? 1.5 : 1
-                        )
-                )
-                .onChange(of: coordinator.liveCaptionText) { _ in
-                    proxy.scrollTo("live-partial-anchor", anchor: .bottom)
-                }
-                .onChange(of: coordinator.recentRemoteCaptions.count) { _ in
-                    if let last = coordinator.recentRemoteCaptions.last {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
-            }
 
-            // Non-blocking hint when System Audio Capture receives pure silence (often macOS TCC permission)
-            if isActive && coordinator.showCaptionSilenceHint {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.orange)
-                    Text(
-                        t(
-                            "통화 소리가 감지되지 않습니다. '화면 및 시스템 오디오 녹음' 권한을 확인해 주세요.",
-                            "No call audio detected. Check 'Screen & System Audio Recording' permission."
+                // Non-blocking hint when System Audio Capture receives pure silence (often macOS TCC permission)
+                if isActive && coordinator.showCaptionSilenceHint {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                        Text(
+                            t(
+                                "통화 소리가 감지되지 않습니다. '화면 및 시스템 오디오 녹음' 권한을 확인해 주세요.",
+                                "No call audio detected. Check 'Screen & System Audio Recording' permission."
+                            )
                         )
-                    )
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
-                    Button(t("권한 열기", "Settings")) {
-                        openSystemAudioPrivacySettings()
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button(t("권한 열기", "Settings")) {
+                            openSystemAudioPrivacySettings()
+                        }
+                        .controlSize(.mini)
                     }
-                    .controlSize(.mini)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.orange.opacity(theme.isLight ? 0.12 : 0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.orange.opacity(0.42), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Color.orange.opacity(theme.isLight ? 0.12 : 0.18))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.orange.opacity(0.42), lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
-        .padding(10)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
-                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 5, x: 0, y: 2)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(
                     isActive ? Color(red: 0.10, green: 0.66, blue: 0.34).opacity(0.45) : theme.border,
                     lineWidth: 1
@@ -311,7 +333,11 @@ struct LiveCaptionSettingsCard: View {
         AppleCard(
             title: t("상대방 음성 실시간 자막 (STT)", "Live Caller Captions (STT)"),
             systemImage: "captions.bubble.fill",
-            badgeColor: Color(red: 0.09, green: 0.62, blue: 0.34)
+            badgeColor: Color(red: 0.09, green: 0.62, blue: 0.34),
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.captions") },
+                set: { coordinator.setSectionExpanded("settings.captions", $0) }
+            )
         ) {
             VStack(alignment: .leading, spacing: 11) {
                 VStack(alignment: .leading, spacing: 5) {

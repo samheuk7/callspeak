@@ -21,6 +21,10 @@ struct QuickPhrasesPanel: View {
             title: t("자주 쓰는 문장 (⌘1~⌘9)", "Quick Phrases (⌘1~⌘9)"),
             systemImage: "bolt.fill",
             badgeColor: .orange,
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.phrases") },
+                set: { coordinator.setSectionExpanded("settings.phrases", $0) }
+            ),
             trailing: {
                 Button {
                     showNewPhraseSheet = true

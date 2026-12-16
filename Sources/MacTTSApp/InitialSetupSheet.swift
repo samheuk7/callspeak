@@ -41,6 +41,10 @@ struct PermissionSetupCard: View {
             title: t("초기 권한 및 통화 세팅", "Permissions & Call Setup"),
             systemImage: "checklist",
             badgeColor: allReady ? Color(red: 0.09, green: 0.62, blue: 0.34) : theme.accentBlue,
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.permissions") },
+                set: { coordinator.setSectionExpanded("settings.permissions", $0) }
+            ),
             trailing: {
                 Button {
                     coordinator.refreshAllPermissions()

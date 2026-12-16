@@ -61,23 +61,22 @@ struct MainView: View {
         }
         .foregroundStyle(theme.textPrimary)
         .frame(
-            minWidth: 420,
-            idealWidth: 440,
+            minWidth: 380,
+            idealWidth: 420,
             maxWidth: .infinity,
-            minHeight: 640,
-            idealHeight: 700,
+            minHeight: 540,
+            idealHeight: 645,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
-                let minW: CGFloat = 440
-                let minH: CGFloat = 710
+                let minW: CGFloat = 420
+                let minH: CGFloat = 645
                 if window.frame.size.width < minW || window.frame.size.height < minH {
                     var frame = window.frame
                     let targetW = max(frame.size.width, minW)
                     let targetH = max(frame.size.height, minH)
-                    // Keep top-left anchored while expanding downward so titlebar stays in place
                     frame.origin.y -= (targetH - frame.size.height)
                     frame.size.width = targetW
                     frame.size.height = targetH
@@ -120,9 +119,9 @@ struct MainView: View {
     // MARK: - Top 4-Tab Switcher + Live Status Row
 
     private var statusHeaderBar: some View {
-        VStack(spacing: 8) {
-            // Row 1: 3 Spacious Tabs (말하기 · 기록 · 설정)
-            HStack(spacing: 6) {
+        VStack(spacing: 5) {
+            // Row 1: 3 Compact Tabs (말하기 · 기록 · 설정)
+            HStack(spacing: 5) {
                 topTabChip(
                     title: t("말하기", "Speak"),
                     systemImage: "text.bubble.fill",
@@ -243,10 +242,10 @@ struct MainView: View {
                 .buttonStyle(.plain)
                 .help("\(coordinator.connectionStatusTitle) — 클릭하여 오디오 설정으로 이동 (⌘,)")
             }
-            .frame(height: 24)
+            .frame(height: 22)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
         .background(theme.barBg)
     }
 
@@ -325,10 +324,21 @@ struct MainView: View {
 
     // MARK: - Tab 1: Speak Workspace
 
+    private static let speakSectionKeys = ["speak.composer", "speak.captions", "speak.controls", "speak.queue"]
+    private static let settingsSectionKeys = [
+        "settings.permissions",
+        "settings.captions",
+        "settings.display",
+        "settings.voice",
+        "settings.audio",
+        "settings.phrases"
+    ]
+
     private var leftWorkspaceColumn: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let composerExpanded = coordinator.isSectionExpanded("speak.composer")
+        return VStack(alignment: .leading, spacing: 6) {
             composerCard
-                .layoutPriority(1)
+                .layoutPriority(composerExpanded ? 1 : 0)
 
             LiveCaptionCard(coordinator: coordinator)
 
@@ -339,59 +349,79 @@ struct MainView: View {
             primaryControlsCard
 
             QueuePanel(coordinator: coordinator)
+
+            if !composerExpanded {
+                Spacer(minLength: 0)
+            }
         }
-        .padding(12)
+        .padding(8)
     }
 
     private var composerCard: some View {
         let editorSize = CGFloat(coordinator.settings.textSize.editorFontSize)
         let uiDelta = CGFloat(coordinator.settings.textSize.uiDelta)
+        let isExpanded = coordinator.isSectionExpanded("speak.composer")
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(t("읽을 문장", "Text to Speak"))
-                    .font(.system(size: 13.5 + uiDelta * 0.4, weight: .bold))
-                    .foregroundStyle(theme.textPrimary)
+        return VStack(alignment: .leading, spacing: isExpanded ? 6 : 0) {
+            HStack(spacing: 5) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        coordinator.toggleSection("speak.composer")
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(theme.textSecondary)
+                            .frame(width: 10)
 
-                let charCount = coordinator.inputText.count
-                let chunkCount = TextChunker.split(coordinator.inputText).count
-                Text(
-                    chunkCount > 1
-                        ? t("\(charCount)자 · \(chunkCount)구간", "\(charCount) chars · \(chunkCount) parts")
-                        : t("\(charCount)자", "\(charCount) chars")
-                )
-                .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                .foregroundStyle(theme.textPrimary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(theme.controlFill))
+                        Text(t("읽을 문장", "Text to Speak"))
+                            .font(.system(size: 13 + uiDelta * 0.3, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
 
-                Spacer()
+                        let charCount = coordinator.inputText.count
+                        let chunkCount = TextChunker.split(coordinator.inputText).count
+                        Text(
+                            chunkCount > 1
+                                ? t("\(charCount)자 · \(chunkCount)구간", "\(charCount)c · \(chunkCount)p")
+                                : t("\(charCount)자", "\(charCount)c")
+                        )
+                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(theme.textPrimary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(theme.controlFill))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 4)
 
                 HStack(spacing: 2) {
                     Button {
                         coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: -1)
                     } label: {
                         Text(t("가-", "A-"))
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 10.5, weight: .bold))
                             .foregroundStyle(coordinator.settings.textSize == .small ? theme.textDisabled : theme.textPrimary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3.5)
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 2.5)
                     }
                     .buttonStyle(.plain)
                     .disabled(coordinator.settings.textSize == .small)
                     .help(t("글씨 작게 (⌘-)", "Smaller text (⌘-)"))
 
-                    Divider().frame(height: 11)
+                    Divider().frame(height: 10)
 
                     Button {
                         coordinator.settings.textSize = coordinator.settings.textSize.stepped(by: 1)
                     } label: {
                         Text(t("가+", "A+"))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(coordinator.settings.textSize == .extraLarge ? theme.textDisabled : theme.textPrimary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3.5)
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 2.5)
                     }
                     .buttonStyle(.plain)
                     .disabled(coordinator.settings.textSize == .extraLarge)
@@ -400,6 +430,8 @@ struct MainView: View {
                 .background(Capsule().fill(theme.controlFill))
                 .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
             }
+
+            if isExpanded {
 
             HStack(spacing: 5) {
                 let isDictating = coordinator.dictationStatus.isActive
@@ -542,17 +574,19 @@ struct MainView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .frame(minHeight: 108, maxHeight: .infinity)
+            .frame(minHeight: 96, maxHeight: .infinity)
             .clipped()
+            }
         }
-        .padding(12)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
-                .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 6, x: 0, y: 2)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(theme.border, lineWidth: 1)
         )
     }
@@ -620,151 +654,205 @@ struct MainView: View {
     private var primaryControlsCard: some View {
         let isCallMode = coordinator.settings.outputMode.sendsToCall
         let isEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
+        let isExpanded = coordinator.isSectionExpanded("speak.controls")
 
-        return VStack(alignment: .leading, spacing: 8) {
-            // 2-column primary row: [ 통화로 읽기 ⌘↩ ] | [ 전화 걸기 ⌘D ]
-            HStack(spacing: 8) {
+        return VStack(alignment: .leading, spacing: isExpanded ? 6 : 0) {
+            // Compact collapsible header (shows quick Speak + Dial pills even when collapsed)
+            HStack(spacing: 5) {
                 Button {
-                    coordinator.speakInputImmediately()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
-                            .font(.system(size: 13.5, weight: .bold))
-                        Text(isCallMode ? t("통화로 읽기", "Speak") : t("읽기 시작", "Speak"))
-                            .font(.system(size: 14, weight: .bold))
-                            .lineLimit(1)
-                        KeycapBadge(label: "⌘↩", onAccent: true)
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        coordinator.toggleSection("speak.controls")
                     }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(
-                                isEmpty
-                                    ? AnyShapeStyle(Color(red: 0.0, green: 0.42, blue: 0.88).opacity(0.52))
-                                    : AnyShapeStyle(
-                                        LinearGradient(
-                                            colors: isCallMode
-                                                ? [Color(red: 0.0, green: 0.42, blue: 0.94), Color(red: 0.0, green: 0.56, blue: 0.70)]
-                                                : [Color(red: 0.0, green: 0.42, blue: 0.92), Color(red: 0.05, green: 0.50, blue: 0.98)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                            )
-                    )
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(theme.textSecondary)
+                            .frame(width: 10)
+                        Text(t("재생 · 통화 컨트롤", "Speak & Call Controls"))
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                        Spacer(minLength: 4)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(isEmpty)
 
-                Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        activeTab = .dial
+                if !isExpanded {
+                    Button {
+                        coordinator.speakInputImmediately()
+                    } label: {
+                        Text(isCallMode ? t("통화로 읽기", "Speak") : t("읽기", "Speak"))
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(isEmpty ? theme.accentBlue.opacity(0.45) : theme.accentBlue))
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "phone.fill")
-                            .font(.system(size: 13.5, weight: .bold))
+                    .buttonStyle(.plain)
+                    .disabled(isEmpty)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            activeTab = .dial
+                        }
+                    } label: {
                         Text(t("전화 걸기", "Dial"))
-                            .font(.system(size: 14, weight: .bold))
-                            .lineLimit(1)
-                        KeycapBadge(label: "⌘D", onAccent: true)
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(Color(red: 0.10, green: 0.64, blue: 0.28)))
                     }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if isExpanded {
+                // 2-column primary row: [ 통화로 읽기 ⌘↩ ] | [ 전화 걸기 ⌘D ]
+                HStack(spacing: 6) {
+                    Button {
+                        coordinator.speakInputImmediately()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
+                                .font(.system(size: 12.5, weight: .bold))
+                            Text(isCallMode ? t("통화로 읽기", "Speak") : t("읽기 시작", "Speak"))
+                                .font(.system(size: 13, weight: .bold))
+                                .lineLimit(1)
+                            KeycapBadge(label: "⌘↩", onAccent: true)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                .fill(
+                                    isEmpty
+                                        ? AnyShapeStyle(Color(red: 0.0, green: 0.42, blue: 0.88).opacity(0.52))
+                                        : AnyShapeStyle(
+                                            LinearGradient(
+                                                colors: isCallMode
+                                                    ? [Color(red: 0.0, green: 0.42, blue: 0.94), Color(red: 0.0, green: 0.56, blue: 0.70)]
+                                                    : [Color(red: 0.0, green: 0.42, blue: 0.92), Color(red: 0.05, green: 0.50, blue: 0.98)],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isEmpty)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            activeTab = .dial
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "phone.fill")
+                                .font(.system(size: 12.5, weight: .bold))
+                            Text(t("전화 걸기", "Dial"))
+                                .font(.system(size: 13, weight: .bold))
+                                .lineLimit(1)
+                            KeycapBadge(label: "⌘D", onAccent: true)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.10, green: 0.66, blue: 0.28), Color(red: 0.08, green: 0.56, blue: 0.24)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help(t("iPhone 연동 전화 걸기 화면으로 전환 (⌘D)", "Switch to iPhone Dial screen (⌘D)"))
+                }
+
+                HStack(spacing: 6) {
+                    secondaryActionButton(
+                        title: t("내 스피커 미리 듣기", "Local Preview"),
+                        systemImage: "headphones",
+                        shortcut: "⌘⌥↩",
+                        disabled: isEmpty
+                    ) {
+                        coordinator.previewInputLocally()
+                    }
+
+                    secondaryActionButton(
+                        title: t("대기열 추가", "Add to Queue"),
+                        systemImage: "text.badge.plus",
+                        shortcut: "⌘⇧↩",
+                        disabled: isEmpty
+                    ) {
+                        coordinator.enqueueInput()
+                    }
+                }
+
+                HStack(spacing: 5) {
+                    transportButton(
+                        title: coordinator.status.isPaused ? t("이어 읽기", "Resume") : t("일시 정지", "Pause"),
+                        systemImage: coordinator.status.isPaused ? "play.fill" : "pause.fill",
+                        isDanger: false,
+                        disabled: !coordinator.status.isSpeaking && !coordinator.status.isPaused
+                    ) {
+                        coordinator.togglePauseResume()
+                    }
+
+                    transportButton(
+                        title: t("정지", "Stop"),
+                        systemImage: "stop.fill",
+                        isDanger: true,
+                        disabled: !coordinator.status.isActive
+                    ) {
+                        coordinator.stopSpeakingKeepQueue()
+                    }
+
+                    transportButton(
+                        title: t("전체 취소", "Cancel All"),
+                        systemImage: "xmark.circle.fill",
+                        isDanger: true,
+                        disabled: !coordinator.status.isActive && coordinator.queue.isEmpty
+                    ) {
+                        coordinator.cancelAllAndClearQueue()
+                    }
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(theme.meterTrack)
+                        Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(red: 0.10, green: 0.66, blue: 0.28), Color(red: 0.08, green: 0.56, blue: 0.24)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+                                    colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.74, blue: 0.52)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
                                 )
                             )
-                    )
+                            .frame(width: max(0, geo.size.width * CGFloat(min(1.0, coordinator.ttsLevel))))
+                            .animation(.linear(duration: 0.08), value: coordinator.ttsLevel)
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(t("iPhone 연동 전화 걸기 화면으로 전환 (⌘D)", "Switch to iPhone Dial screen (⌘D)"))
+                .frame(height: 4.5)
             }
-
-            HStack(spacing: 8) {
-                secondaryActionButton(
-                    title: t("내 스피커 미리 듣기", "Local Preview"),
-                    systemImage: "headphones",
-                    shortcut: "⌘⌥↩",
-                    disabled: isEmpty
-                ) {
-                    coordinator.previewInputLocally()
-                }
-
-                secondaryActionButton(
-                    title: t("대기열 추가", "Add to Queue"),
-                    systemImage: "text.badge.plus",
-                    shortcut: "⌘⇧↩",
-                    disabled: isEmpty
-                ) {
-                    coordinator.enqueueInput()
-                }
-            }
-
-            HStack(spacing: 7) {
-                transportButton(
-                    title: coordinator.status.isPaused ? t("이어 읽기", "Resume") : t("일시 정지", "Pause"),
-                    systemImage: coordinator.status.isPaused ? "play.fill" : "pause.fill",
-                    isDanger: false,
-                    disabled: !coordinator.status.isSpeaking && !coordinator.status.isPaused
-                ) {
-                    coordinator.togglePauseResume()
-                }
-
-                transportButton(
-                    title: t("정지", "Stop"),
-                    systemImage: "stop.fill",
-                    isDanger: true,
-                    disabled: !coordinator.status.isActive
-                ) {
-                    coordinator.stopSpeakingKeepQueue()
-                }
-
-                transportButton(
-                    title: t("전체 취소", "Cancel All"),
-                    systemImage: "xmark.circle.fill",
-                    isDanger: true,
-                    disabled: !coordinator.status.isActive && coordinator.queue.isEmpty
-                ) {
-                    coordinator.cancelAllAndClearQueue()
-                }
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(theme.meterTrack)
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.0, green: 0.74, blue: 0.52)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(0, geo.size.width * CGFloat(min(1.0, coordinator.ttsLevel))))
-                        .animation(.linear(duration: 0.08), value: coordinator.ttsLevel)
-                }
-            }
-            .frame(height: 5.5)
-            .padding(.top, 2)
         }
-        .padding(12)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
-                .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 6, x: 0, y: 2)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(theme.border, lineWidth: 1)
         )
     }
@@ -786,8 +874,8 @@ struct MainView: View {
             }
             .foregroundStyle(disabled ? theme.textDisabled : theme.textPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8.5)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 6.5)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(disabled ? theme.controlFillDisabled : theme.controlFill)
@@ -818,7 +906,7 @@ struct MainView: View {
             }
             .foregroundStyle(disabled ? theme.textDisabled : (isDanger ? theme.dangerText : theme.textPrimary))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6.5)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(
@@ -841,11 +929,38 @@ struct MainView: View {
         .disabled(disabled)
     }
 
-    // MARK: - Tab 4: Settings View (Same 390x640 Window)
+    // MARK: - Tab 4: Settings View (Compact Collapsible Cards)
 
     private var settingsTabContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    Text(t("원하는 설정만 펼쳐서 관리하세요", "Expand only the settings you need"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                    Spacer()
+                    Button(t("모두 펼치기", "Expand All")) {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            coordinator.setSectionsExpanded(Self.settingsSectionKeys, expanded: true)
+                        }
+                    }
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.accentBlue)
+
+                    Text("·").foregroundStyle(theme.textMuted)
+
+                    Button(t("모두 접기", "Collapse All")) {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            coordinator.setSectionsExpanded(Self.settingsSectionKeys, expanded: false)
+                        }
+                    }
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.textSecondary)
+                }
+                .padding(.horizontal, 2)
+
                 PermissionSetupCard(
                     coordinator: coordinator,
                     onOpenFullGuide: { showSetupGuide = true },
@@ -870,19 +985,27 @@ struct MainView: View {
                 HStack {
                     Spacer()
                     Text(t("CallSpeak · 개발자 김태범 (All Rights Reserved)", "CallSpeak · Developer TaeBeom Kim (All Rights Reserved)"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(theme.textMuted)
                     Spacer()
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
-            .padding(12)
+            .padding(8)
         }
         .background(theme.windowBg)
     }
 
     private var displaySettingsCard: some View {
-        AppleCard(title: t("화면 · 언어 · 글씨 크기", "Display, Language & Text Size"), systemImage: "textformat.size", badgeColor: .indigo) {
+        AppleCard(
+            title: t("화면 · 언어 · 글씨 크기", "Display, Language & Text Size"),
+            systemImage: "textformat.size",
+            badgeColor: .indigo,
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.display") },
+                set: { coordinator.setSectionExpanded("settings.display", $0) }
+            )
+        ) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(t("앱 언어 (Language)", "App Language"))
@@ -931,7 +1054,15 @@ struct MainView: View {
     }
 
     private var voiceSettingsCard: some View {
-        AppleCard(title: t("음성 및 읽기 설정", "Voice & Speech"), systemImage: "person.wave.2.fill", badgeColor: .blue) {
+        AppleCard(
+            title: t("음성 및 읽기 설정", "Voice & Speech"),
+            systemImage: "person.wave.2.fill",
+            badgeColor: .blue,
+            isExpanded: Binding(
+                get: { coordinator.isSectionExpanded("settings.voice") },
+                set: { coordinator.setSectionExpanded("settings.voice", $0) }
+            )
+        ) {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("언어 필터", selection: $coordinator.settings.voiceFilter) {
                     ForEach(VoiceLanguageFilter.allCases) { filter in

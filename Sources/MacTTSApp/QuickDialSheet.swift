@@ -238,17 +238,17 @@ struct QuickDialView: View {
                         .foregroundStyle(theme.textMuted)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .padding(11)
+                .padding(9)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(theme.cardBg)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .strokeBorder(theme.border, lineWidth: 1)
                 )
             }
-            .padding(12)
+            .padding(8)
         }
         .background(theme.windowBg)
         .onAppear {

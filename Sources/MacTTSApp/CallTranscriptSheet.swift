@@ -41,9 +41,9 @@ struct CallTranscriptView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 6) {
             // Header & Export Card
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -240,14 +240,14 @@ struct CallTranscriptView: View {
                         .foregroundStyle(Color(red: 0.10, green: 0.62, blue: 0.26))
                 }
             }
-            .padding(11)
+            .padding(9)
             .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(theme.cardBg)
-                    .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 5, x: 0, y: 2)
+                    .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .strokeBorder(theme.border, lineWidth: 1)
             )
 
@@ -281,97 +281,113 @@ struct CallTranscriptView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 9) {
-                            // Automatic Call Summary & Highlights Card
+                        VStack(alignment: .leading, spacing: 6) {
+                            // Automatic Call Summary & Highlights Card (Collapsible)
                             if !displayedEntries.isEmpty {
                                 callSummaryCard
                             }
 
-                            // Full Two-Way Dialogue Section Header
-                            HStack(spacing: 5) {
-                                Text(t("전체 대화 내용", "Full Conversation"))
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(theme.textSecondary)
-                                Spacer()
-                                Text(CallSummaryEngine.formatDuration(summaryReport.durationSeconds, lang: lang))
-                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                    .foregroundStyle(theme.textMuted)
-                            }
-                            .padding(.horizontal, 2)
-
-                            ForEach(displayedEntries) { entry in
-                                let isRemote = (entry.speaker == .remote)
-                                let speakerColor = isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34) : theme.accentBlue
-
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text(entry.speaker.label(lang: lang))
-                                            .font(.system(size: 10.5, weight: .bold))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 1.5)
-                                            .background(Capsule().fill(speakerColor))
-
-                                        Text(formatTime(entry.timestamp))
-                                            .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                            .foregroundStyle(speakerColor)
-
-                                        Text(
-                                            isRemote
-                                                ? t("실시간 자막", "Live STT")
-                                                : entry.outputMode.shortTitle(lang: lang)
-                                        )
-                                        .font(.system(size: 10, weight: .semibold))
+                            // Full Two-Way Dialogue Section Header (Collapsible)
+                            let dialogueExpanded = coordinator.isSectionExpanded("transcript.dialogue")
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.16)) {
+                                    coordinator.toggleSection("transcript.dialogue")
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: dialogueExpanded ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 9.5, weight: .bold))
                                         .foregroundStyle(theme.textSecondary)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 1.5)
-                                        .background(Capsule().fill(theme.controlFill))
-                                    }
-                                    Text(entry.text)
-                                        .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize)))
-                                        .foregroundStyle(theme.textPrimary)
-                                        .textSelection(.enabled)
-                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(width: 10)
+                                    Text(t("전체 대화 내용", "Full Conversation"))
+                                        .font(.system(size: 11.5, weight: .bold))
+                                        .foregroundStyle(theme.textSecondary)
+                                    Spacer()
+                                    Text(CallSummaryEngine.formatDuration(summaryReport.durationSeconds, lang: lang))
+                                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                                        .foregroundStyle(theme.textMuted)
                                 }
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.08 : 0.14) : theme.cardBg)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.35) : theme.border, lineWidth: 1)
-                                )
-                                .id(entry.id)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
 
-                            if isViewingCurrentCall && !coordinator.liveCaptionText.isEmpty {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Circle()
-                                            .fill(Color(red: 0.10, green: 0.68, blue: 0.32))
-                                            .frame(width: 7, height: 7)
-                                        Text(t("상대방 (인식 중…)", "Caller (Live…)"))
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(Color(red: 0.09, green: 0.62, blue: 0.34))
+                            if dialogueExpanded {
+                                ForEach(displayedEntries) { entry in
+                                    let isRemote = (entry.speaker == .remote)
+                                    let speakerColor = isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34) : theme.accentBlue
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 5) {
+                                            Text(entry.speaker.label(lang: lang))
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 6.5)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(speakerColor))
+
+                                            Text(formatTime(entry.timestamp))
+                                                .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                                                .foregroundStyle(speakerColor)
+
+                                            Text(
+                                                isRemote
+                                                    ? t("실시간 자막", "Live STT")
+                                                    : entry.outputMode.shortTitle(lang: lang)
+                                            )
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                            .foregroundStyle(theme.textSecondary)
+                                            .padding(.horizontal, 5.5)
+                                            .padding(.vertical, 1)
+                                            .background(Capsule().fill(theme.controlFill))
+                                        }
+                                        Text(entry.text)
+                                            .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize)))
+                                            .foregroundStyle(theme.textPrimary)
+                                            .textSelection(.enabled)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
-                                    Text(coordinator.liveCaptionText)
-                                        .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize), weight: .medium))
-                                        .foregroundStyle(theme.textPrimary)
-                                        .fixedSize(horizontal: false, vertical: true)
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .fill(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.08 : 0.14) : theme.cardBg)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .strokeBorder(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.35) : theme.border, lineWidth: 1)
+                                    )
+                                    .id(entry.id)
                                 }
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.12 : 0.20))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.55), lineWidth: 1.5)
-                                )
-                                .id("transcript-live-tail")
+
+                                if isViewingCurrentCall && !coordinator.liveCaptionText.isEmpty {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 5) {
+                                            Circle()
+                                                .fill(Color(red: 0.10, green: 0.68, blue: 0.32))
+                                                .frame(width: 6.5, height: 6.5)
+                                            Text(t("상대방 (인식 중…)", "Caller (Live…)"))
+                                                .font(.system(size: 10.5, weight: .bold))
+                                                .foregroundStyle(Color(red: 0.09, green: 0.62, blue: 0.34))
+                                        }
+                                        Text(coordinator.liveCaptionText)
+                                            .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize), weight: .medium))
+                                            .foregroundStyle(theme.textPrimary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .fill(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.12 : 0.20))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .strokeBorder(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.55), lineWidth: 1.5)
+                                    )
+                                    .id("transcript-live-tail")
+                                }
                             }
                         }
                     }
@@ -392,32 +408,46 @@ struct CallTranscriptView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.windowBg)
     }
 
-    // MARK: - Automatic Call Summary Card
+    // MARK: - Automatic Call Summary Card (Collapsible)
 
     private var callSummaryCard: some View {
         let report = summaryReport
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(red: 0.36, green: 0.34, blue: 0.88))
-                Text(t("전화 내용 자동 요약", "Auto Call Summary"))
-                    .font(.system(size: 12.5, weight: .bold))
-                    .foregroundStyle(theme.textPrimary)
-                Spacer()
-                Text(t("1페이지 리포트", "1-Page Report"))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Color(red: 0.36, green: 0.34, blue: 0.88))
-                    .padding(.horizontal, 6.5)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color(red: 0.36, green: 0.34, blue: 0.88).opacity(theme.isLight ? 0.12 : 0.22)))
+        let isExpanded = coordinator.isSectionExpanded("transcript.summary")
+        return VStack(alignment: .leading, spacing: isExpanded ? 6 : 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    coordinator.toggleSection("transcript.summary")
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(theme.textSecondary)
+                        .frame(width: 10)
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(Color(red: 0.36, green: 0.34, blue: 0.88))
+                    Text(t("전화 내용 자동 요약", "Auto Call Summary"))
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(theme.textPrimary)
+                    Spacer()
+                    Text(t("1페이지 리포트", "1-Page Report"))
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(Color(red: 0.36, green: 0.34, blue: 0.88))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(Color(red: 0.36, green: 0.34, blue: 0.88).opacity(theme.isLight ? 0.12 : 0.22)))
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
 
+            if isExpanded {
             // Key summary bullets
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(report.summaryBullets, id: \.self) { bullet in
@@ -485,15 +515,16 @@ struct CallTranscriptView: View {
                     }
                 }
             }
+            }
         }
-        .padding(11)
+        .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10.5, style: .continuous)
                 .fill(Color(red: 0.36, green: 0.34, blue: 0.88).opacity(theme.isLight ? 0.06 : 0.14))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10.5, style: .continuous)
                 .strokeBorder(Color(red: 0.36, green: 0.34, blue: 0.88).opacity(0.32), lineWidth: 1)
         )
     }

@@ -696,6 +696,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var autoSwitchEnabled: Bool
     public var hasCompletedInitialSetup: Bool
     public var hasVerifiedSystemAudioPermission: Bool
+    /// Section keys that the user has collapsed across Speak / Settings / Transcript tabs.
+    public var collapsedSections: Set<String>
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -717,7 +719,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoStartCaptionsOnDial: Bool = true,
         autoSwitchEnabled: Bool = true,
         hasCompletedInitialSetup: Bool = false,
-        hasVerifiedSystemAudioPermission: Bool = false
+        hasVerifiedSystemAudioPermission: Bool = false,
+        collapsedSections: Set<String> = []
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -739,6 +742,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoSwitchEnabled = autoSwitchEnabled
         self.hasCompletedInitialSetup = hasCompletedInitialSetup
         self.hasVerifiedSystemAudioPermission = hasVerifiedSystemAudioPermission
+        self.collapsedSections = collapsedSections
     }
 
     public init(from decoder: Decoder) throws {
@@ -763,5 +767,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoSwitchEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchEnabled) ?? true
         hasCompletedInitialSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedInitialSetup) ?? false
         hasVerifiedSystemAudioPermission = try c.decodeIfPresent(Bool.self, forKey: .hasVerifiedSystemAudioPermission) ?? false
+        collapsedSections = try c.decodeIfPresent(Set<String>.self, forKey: .collapsedSections) ?? []
     }
 }

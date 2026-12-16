@@ -14,47 +14,61 @@ struct QueuePanel: View {
 
     var body: some View {
         let isEmpty = coordinator.activeItem == nil && coordinator.queue.isEmpty
+        let isExpanded = coordinator.isSectionExpanded("speak.queue")
 
-        VStack(alignment: .leading, spacing: isEmpty ? 0 : 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "text.line.first.and.arrowtriangle.forward")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(theme.textPrimary)
-                Text(t("재생 대기열", "Playback Queue"))
-                    .font(.system(size: 13.5, weight: .bold))
-                    .foregroundStyle(theme.textPrimary)
-                Text("\(coordinator.queue.count)")
-                    .font(.system(size: 12, weight: .bold).monospacedDigit())
-                    .foregroundStyle(coordinator.queue.isEmpty ? theme.textPrimary : Color.white)
-                    .padding(.horizontal, 7.5)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule().fill(
-                            coordinator.queue.isEmpty
-                                ? theme.controlFill
-                                : theme.accentBlue
-                        )
-                    )
-
-                Spacer()
+        VStack(alignment: .leading, spacing: (!isEmpty && isExpanded) ? 7 : 0) {
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        coordinator.toggleSection("speak.queue")
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(theme.textSecondary)
+                            .frame(width: 10)
+                        Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                        Text(t("재생 대기열", "Playback Queue"))
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                        Text("\(coordinator.queue.count)")
+                            .font(.system(size: 11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(coordinator.queue.isEmpty ? theme.textPrimary : Color.white)
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                Capsule().fill(
+                                    coordinator.queue.isEmpty
+                                        ? theme.controlFill
+                                        : theme.accentBlue
+                                )
+                            )
+                        Spacer(minLength: 4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
                 if isEmpty {
                     Text(t("⌘⇧↩ 로 예약", "⌘⇧↩ to queue"))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(theme.textMuted)
                 } else {
                     Button(role: .destructive) {
                         coordinator.cancelAllAndClearQueue()
                     } label: {
                         Text(t("모두 비우기", "Clear All"))
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(theme.dangerText)
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            if !isEmpty {
+            if !isEmpty && isExpanded {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         if let current = coordinator.activeItem {
@@ -122,15 +136,15 @@ struct QueuePanel: View {
                 .frame(maxHeight: 150)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, isEmpty ? 12 : 13)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7.5)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
-                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 5, x: 0, y: 1)
+                .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(theme.border, lineWidth: 1)
         )
     }

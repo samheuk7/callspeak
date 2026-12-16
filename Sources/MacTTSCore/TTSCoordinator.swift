@@ -741,6 +741,32 @@ public final class TTSCoordinator: ObservableObject {
         settings.hasCompletedInitialSetup = true
     }
 
+    // MARK: - Collapsible UI Section Preferences (Persisted)
+
+    public func isSectionExpanded(_ key: String) -> Bool {
+        !settings.collapsedSections.contains(key)
+    }
+
+    public func setSectionExpanded(_ key: String, _ expanded: Bool) {
+        if expanded {
+            settings.collapsedSections.remove(key)
+        } else {
+            settings.collapsedSections.insert(key)
+        }
+    }
+
+    public func toggleSection(_ key: String) {
+        setSectionExpanded(key, !isSectionExpanded(key))
+    }
+
+    public func setSectionsExpanded(_ keys: [String], expanded: Bool) {
+        if expanded {
+            for k in keys { settings.collapsedSections.remove(k) }
+        } else {
+            for k in keys { settings.collapsedSections.insert(k) }
+        }
+    }
+
     public func toggleLiveCaptions() {
         if captionStatus.isActive {
             stopLiveCaptions()
