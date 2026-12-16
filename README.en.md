@@ -1,6 +1,6 @@
 # CallSpeak — Two-Way Accessibility Call Voice & Live Caption App (macOS · Windows · Linux)
 
-> **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)**
+> **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)** · **[💖 Sponsor on GitHub](https://github.com/sponsors/samheuk7)**
 
 > **Project Mission**  
 > **CallSpeak** is a source-available accessibility project started by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—originally engineered with first-class **Intel Mac (`x86_64`)** support and now expanded across Apple Silicon macOS, Windows, and Linux. *(Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
@@ -163,7 +163,8 @@ python3 -m unittest discover -s desktop/tests -v
 
 ---
 
-## Author & License
+## Author, Sponsorship & License
 
 - **Author**: TaeBeom Kim (김태범)
+- **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — Your sponsorship directly supports ongoing accessibility development and maintenance for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
 - **License**: [LICENSE](LICENSE) — All Rights Reserved (Prior Permission Required to use, modify, or share)

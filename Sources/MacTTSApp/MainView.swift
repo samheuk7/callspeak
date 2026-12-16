@@ -336,7 +336,8 @@ struct MainView: View {
         "settings.display",
         "settings.voice",
         "settings.audio",
-        "settings.phrases"
+        "settings.phrases",
+        "settings.support"
     ]
 
     private var leftWorkspaceColumn: some View {
@@ -989,6 +990,7 @@ struct MainView: View {
                         showAddPhraseSheet = true
                     }
                 )
+                SupportDeveloperCard(coordinator: coordinator)
 
                 HStack {
                     Spacer()

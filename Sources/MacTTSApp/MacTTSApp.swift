@@ -151,6 +151,10 @@ struct MacTTSDesktopApp: App {
                 }
                 .keyboardShortcut("/", modifiers: [.command, .shift])
 
+                Button(en ? "Sponsor CallSpeak (GitHub Sponsors)" : "CallSpeak 개발자 후원 (GitHub Sponsors)") {
+                    NSWorkspace.shared.open(SupportLinks.githubSponsors)
+                }
+
                 Button(en ? "Dial via iPhone" : "iPhone 연동 전화 걸기") {
                     activeTab = (activeTab == .dial) ? .speak : .dial
                 }

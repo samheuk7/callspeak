@@ -1,6 +1,6 @@
 # CallSpeak — 청각장애인을 위한 양방향 통화 지원 오픈소스 음성·자막 앱 (macOS · Windows · Linux)
 
-> **[🇰🇷 한국어 (Korean)](README.md)** · **[🇺🇸 English Guide](README.en.md)**
+> **[🇰🇷 한국어 (Korean)](README.md)** · **[🇺🇸 English Guide](README.en.md)** · **[💖 개발자 후원 (GitHub Sponsors)](https://github.com/sponsors/samheuk7)**
 
 > **개발 취지**  
 > **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑과 실시간 자막으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록** **김태범(TaeBeom Kim)** 이 개발을 시작한 공개 소스 접근성 프로젝트입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 지원합니다. *(사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*
@@ -164,7 +164,8 @@ python3 -m unittest discover -s desktop/tests -v
 
 ---
 
-## 개발자 및 라이선스
+## 개발자 · 후원 및 라이선스
 
 - **개발자**: 김태범 (TaeBeom Kim)
+- **후원하기**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — 청각장애인 접근성 통화 지원 기능의 지속적인 개발과 유지보수에 큰 힘이 됩니다. *(앱 내 **설정 → 개발자 후원 및 응원** 카드에서도 바로 이동할 수 있습니다.)*
 - **라이선스**: [LICENSE](LICENSE) — 개발자 사전 허가 후 사용·수정·공유 가능 (All Rights Reserved — Prior Permission Required)
