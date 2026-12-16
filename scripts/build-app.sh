@@ -77,12 +77,33 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "[4/5] Applying ad-hoc code signature..."
-codesign --force --deep --sign - "$BUNDLE_DIR"
+echo "[4/5] Applying stable code signature (preserves macOS permissions permanently)..."
+# Pick a persistent code signing identity so macOS TCC (Speech / System Audio / Mic)
+# binds permissions to the certificate rather than a per-build ad-hoc CDHash.
+SIGN_IDENTITY="${SIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]]; then
+    for CANDIDATE in "Developer ID Application:" "Apple Development:" "CallSpeak Local Code Signing"; do
+        MATCH="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' -v pat="$CANDIDATE" '$2 ~ pat { print $2; exit }')"
+        if [[ -n "$MATCH" ]]; then
+            SIGN_IDENTITY="$MATCH"
+            break
+        fi
+    done
+fi
+
+if [[ -n "$SIGN_IDENTITY" ]]; then
+    echo "Signing with persistent certificate: $SIGN_IDENTITY"
+    codesign --force --deep --sign "$SIGN_IDENTITY" "$BUNDLE_DIR"
+else
+    echo "WARNING: No persistent signing certificate found in Keychain; falling back to ad-hoc signature (-)."
+    echo "         Tip: Install an Apple Development certificate so macOS preserves permissions across rebuilds."
+    codesign --force --deep --sign - "$BUNDLE_DIR"
+fi
 
 echo "[5/5] Verifying ${ARCH} binary and bundle signature..."
 file "$MACOS_DIR/MacTTSApp"
 lipo -info "$MACOS_DIR/MacTTSApp"
 codesign --verify --verbose=2 "$BUNDLE_DIR"
+codesign -dv -r- "$BUNDLE_DIR" 2>&1 | grep -E "Authority=|designated =>" || true
 
 echo "SUCCESS: Built $BUNDLE_DIR"

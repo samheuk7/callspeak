@@ -130,7 +130,8 @@ public final class IncomingAudioCapturer: NSObject, @unchecked Sendable {
         }
 
         inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 2048, format: hwFormat) { [weak self] buffer, _ in
+        // Small 512-frame tap (~10.6ms at 48kHz) keeps speech recognition streaming ultra-responsive.
+        inputNode.installTap(onBus: 0, bufferSize: 512, format: hwFormat) { [weak self] buffer, _ in
             guard let self, buffer.frameLength > 0 else { return }
             let level = Self.computeRMSLevel(buffer)
             self.onAudioBuffer?(buffer, level)
@@ -440,6 +441,58 @@ public final class IncomingAudioCapturer: NSObject, @unchecked Sendable {
         }
 
         return 0
+    }
+
+    /// Zero-latency fast path for SFSpeechAudioBufferRecognitionRequest:
+    /// avoids per-chunk sample-rate FIR resampling delay by keeping native sample rate
+    /// and passing non-interleaved Float32 straight through (or fast direct mono mixdown for interleaved buffers).
+    public static func prepareFastSpeechBuffer(_ input: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard input.frameLength > 0 else { return nil }
+
+        // Already non-interleaved Float32 (standard AVAudioEngine / ScreenCaptureKit format) -> zero copy!
+        if input.format.commonFormat == .pcmFormatFloat32 && !input.format.isInterleaved {
+            return input
+        }
+
+        // Interleaved Float32 (common for Core Audio Process Tap) -> direct lock-free mono mixdown at native rate
+        if input.format.commonFormat == .pcmFormatFloat32 && input.format.isInterleaved {
+            let frames = Int(input.frameLength)
+            let channels = max(1, Int(input.format.channelCount))
+            guard let monoFmt = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: input.format.sampleRate,
+                channels: 1,
+                interleaved: false
+            ),
+            let out = AVAudioPCMBuffer(pcmFormat: monoFmt, frameCapacity: input.frameLength),
+            let dst = out.floatChannelData?[0] else {
+                return nil
+            }
+            let abl = UnsafeMutableAudioBufferListPointer(input.mutableAudioBufferList)
+            guard let raw = abl.first?.mData else { return nil }
+            let src = raw.assumingMemoryBound(to: Float.self)
+            out.frameLength = input.frameLength
+
+            if channels == 1 {
+                memcpy(dst, src, frames * MemoryLayout<Float>.size)
+            } else {
+                let scale = 1.0 / Float(channels)
+                for i in 0..<frames {
+                    var sum: Float = 0
+                    let base = i * channels
+                    for ch in 0..<channels {
+                        sum += src[base + ch]
+                    }
+                    dst[i] = sum * scale
+                }
+            }
+            return out
+        }
+
+        // Fallback for non-Float32 formats
+        var conv: AVAudioConverter?
+        var cachedFmt: AVAudioFormat?
+        return convertToSpeechMono16k(input, cachedConverter: &conv, cachedInputFormat: &cachedFmt)
     }
 
     /// Converts arbitrary PCM audio into crisp 16kHz mono Float32 PCM ideal for Apple SFSpeechRecognizer.

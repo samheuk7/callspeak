@@ -35,8 +35,7 @@ public enum MicDictationComposer {
 private final class DictationAudioBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var activeRequest: SFSpeechAudioBufferRecognitionRequest?
-    private var cachedConverter: AVAudioConverter?
-    private var cachedInputFormat: AVAudioFormat?
+    private var lastLevelEmitTime: CFAbsoluteTime = 0
 
     func setActiveRequest(_ request: SFSpeechAudioBufferRecognitionRequest?) -> SFSpeechAudioBufferRecognitionRequest? {
         lock.lock()
@@ -48,24 +47,29 @@ private final class DictationAudioBridge: @unchecked Sendable {
 
     func resetConverter() {
         lock.lock()
-        cachedConverter = nil
-        cachedInputFormat = nil
+        lastLevelEmitTime = 0
         lock.unlock()
     }
 
     func append(buffer: AVAudioPCMBuffer) {
         lock.lock()
         let req = activeRequest
-        let converted = IncomingAudioCapturer.convertToSpeechMono16k(
-            buffer,
-            cachedConverter: &cachedConverter,
-            cachedInputFormat: &cachedInputFormat
-        )
         lock.unlock()
 
-        if let req, let converted, converted.frameLength > 0 {
-            req.append(converted)
+        if let req, let prepared = IncomingAudioCapturer.prepareFastSpeechBuffer(buffer), prepared.frameLength > 0 {
+            req.append(prepared)
         }
+    }
+
+    func shouldEmitLevelNow(minInterval: CFTimeInterval = 0.06) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        lock.lock()
+        defer { lock.unlock() }
+        if now - lastLevelEmitTime >= minInterval {
+            lastLevelEmitTime = now
+            return true
+        }
+        return false
     }
 }
 
@@ -100,12 +104,13 @@ public final class MicDictationEngine {
     private var currentPartial: String = ""
     private var appLanguage: AppLanguage = .korean
 
-    private let maxTaskDurationSeconds: TimeInterval = 45.0
+    private let maxTaskDurationSeconds: TimeInterval = 48.0
 
     public init() {
         let bridge = self.audioBridge
         capturer.onAudioBuffer = { [weak self] buffer, level in
             bridge.append(buffer: buffer)
+            guard bridge.shouldEmitLevelNow() else { return }
             Task { @MainActor [weak self] in
                 guard let self, self.isDictating else { return }
                 self.onAudioLevelChanged?(level)
@@ -259,8 +264,8 @@ public final class MicDictationEngine {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.taskHint = .dictation
-        request.addsPunctuation = true
+        request.taskHint = .unspecified
+        request.addsPunctuation = false
         if recognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
         }
@@ -290,7 +295,7 @@ public final class MicDictationEngine {
                     let recoverableCodes: Set<Int> = [203, 209, 216, 301, 1101, 1107, 1110]
                     if recoverableCodes.contains(nsErr.code) || nsErr.domain == "kAFAssistantErrorDomain" || nsErr.domain == "kLSRErrorDomain" {
                         Task { @MainActor [weak self] in
-                            try? await Task.sleep(nanoseconds: 300_000_000)
+                            try? await Task.sleep(nanoseconds: 120_000_000)
                             guard let self, self.isDictating, self.sessionGeneration == gen else { return }
                             self.startNewRecognitionTask()
                         }

@@ -87,6 +87,9 @@ public final class TTSCoordinator: ObservableObject {
         self.callActivityMonitor = CallActivityMonitor()
         self.settings = settingsStore.loadSettings()
         self.quickPhrases = settingsStore.loadQuickPhrases()
+        if self.settings.hasVerifiedSystemAudioPermission {
+            self.systemAudioSetupState = .ready
+        }
 
         wireCallbacks()
         refreshVoices()
@@ -528,13 +531,14 @@ public final class TTSCoordinator: ObservableObject {
         }
 
         // Idle mode: automatically listen on MacBook mic to generate text when permissions are granted
+        // (skip if the user manually started live caller captions so only one Speech stream runs at a time).
         guard speechPermission == .authorized && microphonePermission == .authorized else {
             autoSwitchState = .waitingForPermissions
             return
         }
 
         autoSwitchState = .idleDictation
-        if !status.isActive && !dictationStatus.isActive && selectedMicrophoneDevice != nil {
+        if !status.isActive && !captionStatus.isActive && !dictationStatus.isActive && selectedMicrophoneDevice != nil {
             startMicDictation()
         }
     }
@@ -610,6 +614,7 @@ public final class TTSCoordinator: ObservableObject {
                 guard let self else { return }
                 self.speechPermission = newStatus
                 self.liveCaptionEngine.refreshAuthorizationStatus()
+                self.autoCompleteSetupIfCoreGranted()
                 self.evaluateAutoSwitchState()
             }
         }
@@ -622,9 +627,18 @@ public final class TTSCoordinator: ObservableObject {
             do {
                 try await IncomingAudioCapturer.probeSystemAudioCapturePermission()
                 self.systemAudioSetupState = .ready
+                self.settings.hasVerifiedSystemAudioPermission = true
+                self.autoCompleteSetupIfCoreGranted()
             } catch {
                 self.systemAudioSetupState = .failed(error.localizedDescription)
+                self.settings.hasVerifiedSystemAudioPermission = false
             }
+        }
+    }
+
+    private func autoCompleteSetupIfCoreGranted() {
+        if speechPermission == .authorized && systemAudioSetupState.isReady && !settings.hasCompletedInitialSetup {
+            settings.hasCompletedInitialSetup = true
         }
     }
 
@@ -641,6 +655,10 @@ public final class TTSCoordinator: ObservableObject {
     }
 
     public func startLiveCaptions() {
+        // Keep only one Speech recognition stream active at a time so Apple Speech delivers lowest latency.
+        if dictationStatus.isActive {
+            stopMicDictation()
+        }
         liveCaptionEngine.start(
             language: settings.captionLanguage,
             source: settings.captionAudioSource,
@@ -654,6 +672,9 @@ public final class TTSCoordinator: ObservableObject {
         liveCaptionText = ""
         incomingAudioLevel = 0
         showCaptionSilenceHint = false
+        if isAutoSwitchActivated && settings.autoSwitchEnabled && detectedActiveCall == nil {
+            evaluateAutoSwitchState()
+        }
     }
 
     // MARK: - Quick Phrases (Stored locally ONLY when explicitly saved by user)
@@ -885,6 +906,17 @@ public final class TTSCoordinator: ObservableObject {
             self.speechPermission = SFSpeechRecognizer.authorizationStatus()
             if newStatus.isListening && self.settings.captionAudioSource == .systemAudio {
                 self.systemAudioSetupState = .ready
+                if !self.settings.hasVerifiedSystemAudioPermission {
+                    self.settings.hasVerifiedSystemAudioPermission = true
+                }
+                self.autoCompleteSetupIfCoreGranted()
+            } else if case .permissionRequired(let msg) = newStatus,
+                      self.settings.captionAudioSource == .systemAudio,
+                      (msg.contains("시스템 오디오") || msg.lowercased().contains("system audio")) {
+                self.systemAudioSetupState = .failed(msg)
+                if self.settings.hasVerifiedSystemAudioPermission {
+                    self.settings.hasVerifiedSystemAudioPermission = false
+                }
             }
         }
 

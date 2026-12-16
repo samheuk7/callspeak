@@ -695,6 +695,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var autoStartCaptionsOnDial: Bool
     public var autoSwitchEnabled: Bool
     public var hasCompletedInitialSetup: Bool
+    public var hasVerifiedSystemAudioPermission: Bool
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -715,7 +716,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         selectedCaptionInputUID: String? = nil,
         autoStartCaptionsOnDial: Bool = true,
         autoSwitchEnabled: Bool = true,
-        hasCompletedInitialSetup: Bool = false
+        hasCompletedInitialSetup: Bool = false,
+        hasVerifiedSystemAudioPermission: Bool = false
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -736,6 +738,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoStartCaptionsOnDial = autoStartCaptionsOnDial
         self.autoSwitchEnabled = autoSwitchEnabled
         self.hasCompletedInitialSetup = hasCompletedInitialSetup
+        self.hasVerifiedSystemAudioPermission = hasVerifiedSystemAudioPermission
     }
 
     public init(from decoder: Decoder) throws {
@@ -759,5 +762,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoStartCaptionsOnDial = try c.decodeIfPresent(Bool.self, forKey: .autoStartCaptionsOnDial) ?? true
         autoSwitchEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchEnabled) ?? true
         hasCompletedInitialSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedInitialSetup) ?? false
+        hasVerifiedSystemAudioPermission = try c.decodeIfPresent(Bool.self, forKey: .hasVerifiedSystemAudioPermission) ?? false
     }
 }

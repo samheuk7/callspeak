@@ -57,10 +57,15 @@ struct PermissionSetupCard: View {
         ) {
             VStack(alignment: .leading, spacing: 9) {
                 Text(
-                    t(
-                        "처음 1회만 허용하면 맥북에 말할 때 자동 텍스트 생성, 전화 수신·발신 시 상대방 실시간 자막으로 자동 전환됩니다.",
-                        "Grant once for automatic MacBook voice-to-text and automatic live caller captions whenever a phone call connects."
-                    )
+                    allReady
+                        ? t(
+                            "모든 권한이 영구 적용되었습니다. 앱을 종료·재실행하거나 업데이트해도 설정이 그대로 유지됩니다.",
+                            "All permissions are permanently configured and preserved across restarts and updates."
+                        )
+                        : t(
+                            "처음 1회만 허용하면 영구 적용되어 맥북에 말할 때 자동 텍스트 생성, 전화 수신·발신 시 상대방 실시간 자막으로 자동 전환됩니다.",
+                            "Grant once to keep permanently enabled for MacBook voice-to-text and automatic live caller captions on calls."
+                        )
                 )
                 .font(.system(size: 11.5))
                 .foregroundStyle(theme.textSecondary)

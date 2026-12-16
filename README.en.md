@@ -27,9 +27,10 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
   - **When idle (no active call)**: Speaking into your MacBook automatically transcribes your voice into text in the editor.
   - **When receiving or placing a call**: Core Audio process monitoring detects active calls (iPhone Continuity, FaceTime, Zoom, Teams, Discord, KakaoTalk, Slack, etc.) and automatically switches to **Call Output (TTS Only)** + **Live Caller Captions**.
   - **When the call ends**: Automatically stops caller captions (preserving the full conversation in the **Log** tab) and restores your standby mode.
-- **Built-in Permissions & Initial Setup in Settings (`⌘⇧P`)**:
+- **Built-in Permissions & Initial Setup in Settings (`⌘⇧P`) with Permanent TCC Persistence**:
   - On first launch (or whenever Speech Recognition permission isn't granted yet), CallSpeak opens directly to the **Permissions & Call Setup** card embedded at the top of the **Settings** tab—no disruptive modal popups.
   - Walk through ① Speech Recognition, ② System Audio Recording, ③ Microphone, and ④ `BlackHole 2ch` Sound Input with live status badges and one-click action buttons.
+  - `scripts/build-app.sh` automatically signs the bundle with your Keychain `Developer ID` / `Apple Development` certificate so **macOS preserves your permissions permanently across rebuilds and updates** (instead of resetting on every ad-hoc build).
 
 ### 🔊 Call TTS Routing & Two-Way Transcript Log
 - **Three Output Modes**:

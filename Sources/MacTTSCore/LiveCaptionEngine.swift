@@ -28,8 +28,7 @@ public enum LiveCaptionTextAccumulator {
 private final class AudioRequestBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var activeRequest: SFSpeechAudioBufferRecognitionRequest?
-    private var cachedConverter: AVAudioConverter?
-    private var cachedInputFormat: AVAudioFormat?
+    private var lastLevelEmitTime: CFAbsoluteTime = 0
 
     func setActiveRequest(_ request: SFSpeechAudioBufferRecognitionRequest?) -> SFSpeechAudioBufferRecognitionRequest? {
         lock.lock()
@@ -41,24 +40,30 @@ private final class AudioRequestBridge: @unchecked Sendable {
 
     func resetConverter() {
         lock.lock()
-        cachedConverter = nil
-        cachedInputFormat = nil
+        lastLevelEmitTime = 0
         lock.unlock()
     }
 
     func append(buffer: AVAudioPCMBuffer) {
         lock.lock()
         let request = activeRequest
-        let converted = IncomingAudioCapturer.convertToSpeechMono16k(
-            buffer,
-            cachedConverter: &cachedConverter,
-            cachedInputFormat: &cachedInputFormat
-        )
         lock.unlock()
 
-        if let request, let converted, converted.frameLength > 0 {
-            request.append(converted)
+        if let request, let prepared = IncomingAudioCapturer.prepareFastSpeechBuffer(buffer), prepared.frameLength > 0 {
+            request.append(prepared)
         }
+    }
+
+    /// Throttle UI meter callbacks to ~16Hz so MainActor never gets congested during live streaming.
+    func shouldEmitLevelNow(minInterval: CFTimeInterval = 0.06) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        lock.lock()
+        defer { lock.unlock() }
+        if now - lastLevelEmitTime >= minInterval {
+            lastLevelEmitTime = now
+            return true
+        }
+        return false
     }
 }
 
@@ -113,14 +118,15 @@ public final class LiveCaptionEngine {
     private var watchdogTimer: Timer?
 
     /// Rotate server-assisted tasks safely before Apple's ~60s continuous limit.
-    private let maxTaskDurationSeconds: TimeInterval = 45.0
+    private let maxTaskDurationSeconds: TimeInterval = 48.0
     /// Commit a spoken phrase into the transcript log after this much pause in speech updates.
-    private let utterancePauseSeconds: TimeInterval = 1.8
+    private let utterancePauseSeconds: TimeInterval = 2.6
 
     public init() {
         let bridge = self.audioBridge
         capturer.onAudioBuffer = { [weak self] buffer, level in
             bridge.append(buffer: buffer)
+            guard bridge.shouldEmitLevelNow() else { return }
             Task { @MainActor [weak self] in
                 guard let self, self.isListening else { return }
                 self.onAudioLevelChanged?(level)
@@ -312,8 +318,10 @@ public final class LiveCaptionEngine {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.taskHint = .dictation
-        request.addsPunctuation = true
+        request.taskHint = .unspecified
+        // Keep addsPunctuation = false so Apple's Speech service streams partial words immediately
+        // without buffering 0.5–1.2s waiting to infer trailing punctuation.
+        request.addsPunctuation = false
         // Use on-device automatically whenever supported (Apple Silicon),
         // and fall back cleanly to Apple Speech service on Intel Macs where supportsOnDeviceRecognition == false.
         if recognizer.supportsOnDeviceRecognition {
@@ -353,7 +361,7 @@ public final class LiveCaptionEngine {
                     if recoverableCodes.contains(nsErr.code) || nsErr.domain == "kAFAssistantErrorDomain" || nsErr.domain == "kLSRErrorDomain" {
                         // Brief delay before rotating so we never spin tightly on errors.
                         Task { @MainActor [weak self] in
-                            try? await Task.sleep(nanoseconds: 350_000_000)
+                            try? await Task.sleep(nanoseconds: 120_000_000)
                             guard let self, self.isListening, self.sessionGeneration == gen else { return }
                             self.startNewRecognitionTask()
                         }

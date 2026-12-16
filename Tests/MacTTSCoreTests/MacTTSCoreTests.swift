@@ -97,6 +97,31 @@ final class MacTTSCoreTests: XCTestCase {
         XCTAssertEqual(mono16k.format.channelCount, 1)
         XCTAssertGreaterThan(mono16k.frameLength, 700)
         XCTAssertGreaterThan(IncomingAudioCapturer.computeRMSLevel(mono16k), 0.3)
+
+        // Fast speech path: non-interleaved Float32 passes through zero-copy without FIR resampling delay
+        let fast = IncomingAudioCapturer.prepareFastSpeechBuffer(src)
+        XCTAssertTrue(fast === src, "Non-interleaved Float32 should pass through zero-copy for lowest latency")
+
+        // Interleaved stereo Float32 mixes down directly to native-rate mono Float32
+        let interleavedFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true)!
+        let interleaved = AVAudioPCMBuffer(pcmFormat: interleavedFmt, frameCapacity: 512)!
+        interleaved.frameLength = 512
+        if let raw = UnsafeMutableAudioBufferListPointer(interleaved.mutableAudioBufferList).first?.mData {
+            let ptr = raw.assumingMemoryBound(to: Float.self)
+            for i in 0..<512 {
+                ptr[i * 2] = 0.5
+                ptr[i * 2 + 1] = 0.5
+            }
+        }
+        guard let fastMono = IncomingAudioCapturer.prepareFastSpeechBuffer(interleaved) else {
+            XCTFail("Interleaved mono mixdown failed")
+            return
+        }
+        XCTAssertEqual(fastMono.format.sampleRate, 48_000, accuracy: 0.1)
+        XCTAssertEqual(fastMono.format.channelCount, 1)
+        XCTAssertFalse(fastMono.format.isInterleaved)
+        XCTAssertEqual(fastMono.frameLength, 512)
+        XCTAssertEqual(fastMono.floatChannelData?[0][0] ?? 0, 0.5, accuracy: 0.001)
     }
 
     func testAppSettingsDecodesLegacyPayloadWithoutCaptionKeys() throws {

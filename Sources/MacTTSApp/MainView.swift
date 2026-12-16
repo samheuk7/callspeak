@@ -95,16 +95,6 @@ struct MainView: View {
                 .accessibilityLabel(t("음성 및 오디오 장치 새로고침", "Refresh voices and audio devices"))
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.16)) {
-                        activeTab = .settings
-                    }
-                } label: {
-                    Label(t("권한 세팅", "Setup"), systemImage: "checklist")
-                }
-                .help(t("설정 탭의 권한 및 초기 세팅으로 이동 (⌘⇧P)", "Open Permissions & Setup inside Settings (⌘⇧P)"))
-                .accessibilityLabel(t("권한 세팅으로 이동", "Open permissions setup in Settings"))
-
-                Button {
                     showSetupGuide = true
                 } label: {
                     Label(t("안내", "Guide"), systemImage: "questionmark.circle")
