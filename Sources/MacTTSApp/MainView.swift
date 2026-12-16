@@ -377,13 +377,13 @@ struct MainView: View {
         let composerExpanded = coordinator.isSectionExpanded("speak.composer")
         let captionsExpanded = coordinator.isSectionExpanded("speak.captions")
         return VStack(alignment: .leading, spacing: 6) {
-            composerCard
-                .frame(maxHeight: composerExpanded ? .infinity : nil)
-                .layoutPriority(composerExpanded ? 1 : 0)
-
             LiveCaptionCard(coordinator: coordinator)
                 .frame(maxHeight: captionsExpanded ? .infinity : nil)
                 .layoutPriority(captionsExpanded ? 1 : 0)
+
+            composerCard
+                .frame(maxHeight: composerExpanded ? .infinity : nil)
+                .layoutPriority(composerExpanded ? 1 : 0)
 
             if !coordinator.quickPhrases.isEmpty {
                 quickPhraseStrip
