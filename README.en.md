@@ -20,13 +20,12 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
   - Uses macOS Core Audio Process Taps (macOS 14.2+) with automatic ScreenCaptureKit fallback (macOS 13+) to capture incoming caller voices from **FaceTime, iPhone Continuity Calls (`avconferenced`), Zoom, Teams, Discord, and KakaoTalk** and display real-time Korean/English captions.
   - Automatically excludes CallSpeak's own PID so your outbound TTS audio is never transcribed as the caller's voice.
   - Supports unlimited call duration with automatic speech-pause segmentation and proactive 45-second recognition session rotation.
-- **MacBook Voice-to-Text Dictation (`⌘M`)**:
-  - Click **Dictate (`⌘M`)** above the text editor (or simply speak into your MacBook when Auto-Switch is enabled) to generate text in real time inside the composer.
-  - Automatically pauses dictation while CallSpeak speaks TTS so speaker output never feeds back into the text editor.
-- **Smart Auto-Switch Mode (`⌘⇧A`, enabled by default)**:
-  - **When idle (no active call)**: Speaking into your MacBook automatically transcribes your voice into text in the editor.
+- **On-Demand MacBook Voice-to-Text Dictation (`⌘M`)**:
+  - Never records your microphone in the background when idle. Mic dictation starts **only when you explicitly click Dictate (`⌘M`)** and stops immediately when you click Stop or speak TTS (`⌘↩`).
+- **Auto Call-Switch Mode (`⌘⇧A`, enabled by default)**:
+  - **When idle (no active call)**: Stays silent with zero background recording.
   - **When receiving or placing a call**: Core Audio process monitoring detects active calls (iPhone Continuity, FaceTime, Zoom, Teams, Discord, KakaoTalk, Slack, etc.) and automatically switches to **Call Output (TTS Only)** + **Live Caller Captions**.
-  - **When the call ends**: Automatically stops caller captions (preserving the full conversation in the **Log** tab) and restores your standby mode.
+  - **When the call ends**: Automatically stops caller captions (preserving the full conversation in the **Log** tab) and returns to silent standby.
 - **Built-in Permissions & Initial Setup in Settings (`⌘⇧P`) with Permanent TCC Persistence**:
   - On first launch (or whenever Speech Recognition permission isn't granted yet), CallSpeak opens directly to the **Permissions & Call Setup** card embedded at the top of the **Settings** tab—no disruptive modal popups.
   - Walk through ① Speech Recognition, ② System Audio Recording, ③ Microphone, and ④ `BlackHole 2ch` Sound Input with live status badges and one-click action buttons.

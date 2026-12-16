@@ -211,8 +211,8 @@ struct MainView: View {
                 }
                 .buttonStyle(.plain)
                 .help(t(
-                    "자동 전환 모드: 평상시 맥북에 말하면 자동 텍스트 생성, 전화 수신·발신 시 상대방 실시간 자막으로 자동 전환 (⌘⇧A)",
-                    "Auto-Switch: generates text when you speak into MacBook, and switches to live caller captions automatically when a call connects (⌘⇧A)"
+                    "통화 자동 전환: 평상시에는 마이크 녹음 없이 대기하며, 전화 수신·발신 시에만 통화 모드와 상대방 실시간 자막으로 자동 전환됩니다 (⌘⇧A)",
+                    "Auto Call Switch: stays silent when idle (no background recording) and automatically enables call TTS + live caller captions only when a call connects (⌘⇧A)"
                 ))
 
                 Button {
@@ -295,7 +295,7 @@ struct MainView: View {
     private var autoSwitchIconName: String {
         switch coordinator.autoSwitchState {
         case .off: return "bolt.slash.fill"
-        case .idleDictation: return "mic.badge.plus"
+        case .idleDictation: return "phone.badge.waveform"
         case .inCall: return "phone.connection.fill"
         case .waitingForPermissions: return "exclamationmark.shield.fill"
         }

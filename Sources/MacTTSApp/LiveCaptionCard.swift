@@ -395,7 +395,7 @@ struct LiveCaptionSettingsCard: View {
                 }
 
                 Toggle(
-                    t("자동 전환 모드 (말→텍스트 ↔ 전화 수신 시 자동 자막)", "Auto-Switch (Mic→Text ↔ Auto Caller Captions on Call)"),
+                    t("전화 수신·발신 시 자동 자막 전환 (평상시 녹음 안 함)", "Auto-start captions on calls (no idle recording)"),
                     isOn: Binding(
                         get: { coordinator.settings.autoSwitchEnabled },
                         set: { newValue in

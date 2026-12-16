@@ -462,7 +462,7 @@ public enum AutoSwitchState: Equatable, Sendable {
         case .off:
             return en ? "Auto Off" : "자동 꺼짐"
         case .idleDictation:
-            return en ? "Auto · Mic" : "자동 · 말→글"
+            return en ? "Call Auto" : "통화 대기"
         case .inCall:
             return en ? "Auto · Call" : "자동 · 통화"
         case .waitingForPermissions:

@@ -345,7 +345,6 @@ public final class TTSCoordinator: ObservableObject {
 
     public func speakTextImmediately(_ rawText: String, modeOverride: OutputMode? = nil) {
         if dictationStatus.isActive {
-            resumeAutoDictationAfterTTS = settings.autoSwitchEnabled && detectedActiveCall == nil
             stopMicDictation()
         }
         let trimmed = TextChunker.normalize(rawText)
@@ -613,17 +612,15 @@ public final class TTSCoordinator: ObservableObject {
             preCallOutputMode = nil
         }
 
-        // Idle mode: automatically listen on MacBook mic to generate text when permissions are granted
-        // (skip if the user manually started live caller captions so only one Speech stream runs at a time).
-        guard speechPermission == .authorized && microphonePermission == .authorized else {
+        // Idle mode: NEVER auto-record the microphone in the background.
+        // Microphone dictation only starts when the user explicitly clicks '말해서 입력 (⌘M)'.
+        // Auto-switch simply stands by for incoming/outgoing phone calls.
+        guard speechPermission == .authorized else {
             autoSwitchState = .waitingForPermissions
             return
         }
 
         autoSwitchState = .idleDictation
-        if !status.isActive && !captionStatus.isActive && !dictationStatus.isActive && selectedMicrophoneDevice != nil {
-            startMicDictation()
-        }
     }
 
     internal func handleActiveCallDetected(_ call: DetectedCallInfo?) {
@@ -645,14 +642,7 @@ public final class TTSCoordinator: ObservableObject {
     }
 
     private func scheduleAutoDictationResumeIfNeeded() {
-        guard resumeAutoDictationAfterTTS else { return }
         resumeAutoDictationAfterTTS = false
-        guard settings.autoSwitchEnabled, detectedActiveCall == nil else { return }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            guard let self, !self.isShuttingDown, !self.status.isActive else { return }
-            self.evaluateAutoSwitchState()
-        }
     }
 
     // MARK: - MacBook Mic Voice-to-Text Dictation

@@ -63,12 +63,12 @@ struct PermissionSetupCard: View {
                 Text(
                     allReady
                         ? t(
-                            "모든 권한이 영구 적용되었습니다. 앱을 종료·재실행하거나 업데이트해도 설정이 그대로 유지됩니다.",
-                            "All permissions are permanently configured and preserved across restarts and updates."
+                            "모든 권한이 영구 적용되었습니다. 평상시에는 녹음하지 않으며, 버튼을 누르거나 전화 연결 시에만 동작합니다.",
+                            "All permissions are permanently configured. No background recording when idle — activates only when you press a button or a call connects."
                         )
                         : t(
-                            "처음 1회만 허용하면 영구 적용되어 맥북에 말할 때 자동 텍스트 생성, 전화 수신·발신 시 상대방 실시간 자막으로 자동 전환됩니다.",
-                            "Grant once to keep permanently enabled for MacBook voice-to-text and automatic live caller captions on calls."
+                            "처음 1회만 허용하면 영구 적용됩니다. 평상시 자동 녹음은 하지 않으며, 버튼을 누르거나 전화 연결 시에만 동작합니다.",
+                            "Grant once to keep permanently enabled. Never records in the background — runs only on button press or when a call connects."
                         )
                 )
                 .font(.system(size: 11.5))
