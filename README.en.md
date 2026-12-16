@@ -181,5 +181,6 @@ python3 -m unittest discover -s desktop/tests -v
 ## Author, Sponsorship & License
 
 - **Author**: TaeBeom Kim (김태범)
+- **Inquiries & Feature Requests**: Use **Settings → Inquiries & Feature Requests** inside the app or open a [GitHub Issue](https://github.com/samheuk7/callspeak/issues)
 - **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/samheuk7) — Your sponsorship directly helps cover ongoing development costs and supports accessibility improvements for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
 - **License**: [LICENSE](LICENSE) — All Rights Reserved (Prior Permission Required to use, modify, or share)

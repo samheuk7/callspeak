@@ -182,5 +182,6 @@ python3 -m unittest discover -s desktop/tests -v
 ## 개발자 · 후원 및 라이선스
 
 - **개발자**: 김태범 (TaeBeom Kim)
+- **문의 및 기능 요청**: 앱 내 **설정 → 문의사항 · 기능 반영 요청** 카드 또는 [GitHub Issues](https://github.com/samheuk7/callspeak/issues)
 - **후원하기**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — 개발 및 유지보수 비용 부담을 덜고 청각장애인 접근성 기능을 지속적으로 발전시키는 데 큰 힘이 됩니다. *(앱 내 **설정 → 개발자 후원 및 응원** 카드에서도 바로 이동할 수 있습니다.)*
 - **라이선스**: [LICENSE](LICENSE) — 개발자 사전 허가 후 사용·수정·공유 가능 (All Rights Reserved — Prior Permission Required)

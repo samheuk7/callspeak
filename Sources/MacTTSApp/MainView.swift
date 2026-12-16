@@ -74,7 +74,7 @@ struct MainView: View {
             idealWidth: 348,
             maxWidth: .infinity,
             minHeight: 240,
-            idealHeight: 506,
+            idealHeight: 550,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
@@ -87,14 +87,14 @@ struct MainView: View {
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
                 let targetW: CGFloat = 348
-                let targetH: CGFloat = 506
+                let targetH: CGFloat = 550
                 var frame = window.frame
                 var changed = false
                 if frame.size.width > 365 || frame.size.width < 320 {
                     frame.size.width = targetW
                     changed = true
                 }
-                if frame.size.height > 530 || frame.size.height < 495 {
+                if frame.size.height > 575 || frame.size.height < 540 {
                     frame.origin.y += (frame.size.height - targetH)
                     frame.size.height = targetH
                     changed = true
@@ -365,6 +365,7 @@ struct MainView: View {
         "settings.voice",
         "settings.audio",
         "settings.phrases",
+        "settings.feedback",
         "settings.support"
     ]
 
@@ -1022,6 +1023,7 @@ struct MainView: View {
                         showAddPhraseSheet = true
                     }
                 )
+                FeedbackRequestCard(coordinator: coordinator)
                 SupportDeveloperCard(coordinator: coordinator)
 
                 HStack {
@@ -1057,8 +1059,8 @@ struct MainView: View {
 
     private func applyAdaptiveWindowHeight(for tab: AppTab, animated: Bool) {
         guard let window = hostWindow else { return }
-        // Unified compact window baseline matching the minimized Settings tab footprint (~506pt)
-        let compactBaseline: CGFloat = 506
+        // Unified compact window baseline matching the minimized Settings tab footprint (~550pt)
+        let compactBaseline: CGFloat = 550
         let targetHeight = compactBaseline
 
         let currentHeight = window.frame.size.height
