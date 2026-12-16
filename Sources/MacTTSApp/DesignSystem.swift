@@ -233,6 +233,17 @@ struct LiveWaveformBars: View {
     }
 }
 
+/// PreferenceKey for measuring collapsed/expanded content height to smoothly adapt window height.
+struct AdaptiveHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 {
+            value = next
+        }
+    }
+}
+
 /// Crisp keyboard shortcut keycap badge (e.g. "⌘↩").
 struct KeycapBadge: View {
     @Environment(\.colorScheme) private var colorScheme

@@ -13,6 +13,10 @@ struct MainView: View {
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
     @State private var didEnsureComfortableWindowSize = false
+    @State private var hostWindow: NSWindow?
+    @State private var measuredSettingsHeight: CGFloat = 620
+    @State private var measuredTranscriptHeight: CGFloat = 620
+    @State private var savedSpeakWindowHeight: CGFloat = 620
     @FocusState private var isEditorFocused: Bool
 
     private var theme: AppTheme {
@@ -50,8 +54,13 @@ struct MainView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 case .transcript:
-                    CallTranscriptView(coordinator: coordinator)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    CallTranscriptView(coordinator: coordinator, onMeasuredHeightChanged: { h in
+                        measuredTranscriptHeight = h
+                        if activeTab == .transcript {
+                            applyAdaptiveWindowHeight(for: .transcript, animated: true)
+                        }
+                    })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 case .settings:
                     settingsTabContent
@@ -64,11 +73,14 @@ struct MainView: View {
             minWidth: 320,
             idealWidth: 348,
             maxWidth: .infinity,
-            minHeight: 520,
+            minHeight: 240,
             idealHeight: 620,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
+            if hostWindow !== window {
+                hostWindow = window
+            }
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
                 let targetW: CGFloat = 348
@@ -87,8 +99,26 @@ struct MainView: View {
                 if changed {
                     window.setFrame(frame, display: true, animate: false)
                 }
+                savedSpeakWindowHeight = max(minH, window.frame.size.height)
             }
         })
+        .onChange(of: activeTab) { newTab in
+            if newTab == .settings || newTab == .transcript {
+                if let win = hostWindow, win.frame.size.height >= 520 {
+                    savedSpeakWindowHeight = win.frame.size.height
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                applyAdaptiveWindowHeight(for: newTab, animated: true)
+            }
+        }
+        .onChange(of: coordinator.settings.collapsedSections) { _ in
+            if activeTab == .settings || activeTab == .transcript {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                    applyAdaptiveWindowHeight(for: activeTab, animated: true)
+                }
+            }
+        }
         .sheet(isPresented: $showAddPhraseSheet) {
             QuickPhraseEditorSheet(
                 existing: nil,
@@ -1007,8 +1037,47 @@ struct MainView: View {
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 6)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .preference(key: AdaptiveHeightPreferenceKey.self, value: geo.size.height)
+                }
+            )
+        }
+        .onPreferenceChange(AdaptiveHeightPreferenceKey.self) { height in
+            guard height > 20 else { return }
+            if abs(measuredSettingsHeight - height) > 4 {
+                measuredSettingsHeight = height
+                if activeTab == .settings {
+                    applyAdaptiveWindowHeight(for: .settings, animated: true)
+                }
+            }
         }
         .background(theme.windowBg)
+    }
+
+    private func applyAdaptiveWindowHeight(for tab: AppTab, animated: Bool) {
+        guard let window = hostWindow else { return }
+        // Titlebar + statusHeaderBar chrome overhead (~104pt)
+        let chromeOverhead: CGFloat = 104
+        let targetHeight: CGFloat
+
+        switch tab {
+        case .settings:
+            targetHeight = min(660, max(260, measuredSettingsHeight + chromeOverhead))
+        case .transcript:
+            targetHeight = min(660, max(250, measuredTranscriptHeight + chromeOverhead))
+        case .speak, .dial:
+            targetHeight = max(620, savedSpeakWindowHeight)
+        }
+
+        let currentHeight = window.frame.size.height
+        guard abs(currentHeight - targetHeight) > 8 else { return }
+
+        var frame = window.frame
+        frame.origin.y += (currentHeight - targetHeight)
+        frame.size.height = targetHeight
+        window.setFrame(frame, display: true, animate: animated)
     }
 
     private var displaySettingsCard: some View {
