@@ -167,11 +167,12 @@ struct QuickDialView: View {
                     .buttonStyle(.plain)
                     .disabled(!canDial)
                 }
-                .padding(12)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 9)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(theme.cardBg)
-                        .shadow(color: .black.opacity(theme.isLight ? 0.06 : 0.25), radius: 5, x: 0, y: 2)
+                        .shadow(color: .black.opacity(theme.isLight ? 0.05 : 0.22), radius: 4, x: 0, y: 1.5)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -238,7 +239,8 @@ struct QuickDialView: View {
                         .foregroundStyle(theme.textMuted)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .padding(9)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(theme.cardBg)
@@ -248,7 +250,8 @@ struct QuickDialView: View {
                         .strokeBorder(theme.border, lineWidth: 1)
                 )
             }
-            .padding(8)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
         }
         .background(theme.windowBg)
         .onAppear {

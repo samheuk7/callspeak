@@ -136,8 +136,8 @@ struct QueuePanel: View {
                 .frame(maxHeight: 150)
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7.5)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 6.5)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)

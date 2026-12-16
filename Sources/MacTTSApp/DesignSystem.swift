@@ -175,8 +175,8 @@ struct AppleCard<Content: View>: View {
                 content()
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)

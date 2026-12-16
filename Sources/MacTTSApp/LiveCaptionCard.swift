@@ -168,8 +168,8 @@ struct LiveCaptionCard: View {
                                 .id("live-partial-anchor")
                             }
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 5)
                     }
                     .frame(height: 82)
                     .background(
@@ -225,8 +225,8 @@ struct LiveCaptionCard: View {
                 }
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)

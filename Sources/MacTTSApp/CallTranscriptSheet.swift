@@ -240,7 +240,8 @@ struct CallTranscriptView: View {
                         .foregroundStyle(Color(red: 0.10, green: 0.62, blue: 0.26))
                 }
             }
-            .padding(9)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(theme.cardBg)
@@ -408,7 +409,8 @@ struct CallTranscriptView: View {
                 }
             }
         }
-        .padding(8)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.windowBg)
     }
@@ -517,7 +519,8 @@ struct CallTranscriptView: View {
             }
             }
         }
-        .padding(9)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10.5, style: .continuous)

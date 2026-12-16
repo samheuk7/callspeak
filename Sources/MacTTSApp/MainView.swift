@@ -244,8 +244,8 @@ struct MainView: View {
             }
             .frame(height: 22)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 5)
         .background(theme.barBg)
     }
 
@@ -354,7 +354,8 @@ struct MainView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(8)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 6)
     }
 
     private var composerCard: some View {
@@ -544,7 +545,8 @@ struct MainView: View {
                     .foregroundStyle(theme.textPrimary)
                     .lineSpacing(4)
                     .scrollContentBackground(.hidden)
-                    .padding(10)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 7)
                     .background(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(theme.editorBg)
@@ -569,8 +571,8 @@ struct MainView: View {
                     .font(.system(size: max(13.5, editorSize - 1.5), weight: .medium))
                     .lineSpacing(3.5)
                     .foregroundStyle(coordinator.dictationStatus.isActive ? Color(red: 0.84, green: 0.22, blue: 0.22) : theme.textMuted)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
                     .allowsHitTesting(false)
                 }
             }
@@ -578,8 +580,8 @@ struct MainView: View {
             .clipped()
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
@@ -844,8 +846,8 @@ struct MainView: View {
                 .frame(height: 4.5)
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
@@ -991,7 +993,8 @@ struct MainView: View {
                 }
                 .padding(.top, 2)
             }
-            .padding(8)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
         }
         .background(theme.windowBg)
     }
