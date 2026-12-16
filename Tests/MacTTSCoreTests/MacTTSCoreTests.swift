@@ -37,6 +37,32 @@ final class MacTTSCoreTests: XCTestCase {
         XCTAssertTrue(filename.hasPrefix("CallSpeak_통화기록_") && filename.hasSuffix(".txt"))
     }
 
+    func testCallSummaryEngineProducesOnePageSummaryWithSchedulesAndActions() {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        let entries = [
+            CallTranscriptEntry(timestamp: t0, text: "여보세요", outputMode: .callTTSOnly, speaker: .remote),
+            CallTranscriptEntry(timestamp: t0.addingTimeInterval(3), text: "오늘 오후 세 시쯤 도착 예정인데, 문 앞에 두고 가도 괜찮을까요?", outputMode: .callTTSOnly, speaker: .remote),
+            CallTranscriptEntry(timestamp: t0.addingTimeInterval(10), text: "네, 문 앞에 두시면 됩니다. 감사합니다.", outputMode: .callTTSOnly, speaker: .me),
+            CallTranscriptEntry(timestamp: t0.addingTimeInterval(18), text: "네, 확인 감사합니다. 도착하면 문자 남겨 드리겠습니다.", outputMode: .callTTSOnly, speaker: .remote)
+        ]
+
+        let report = CallSummaryEngine.summarize(entries: entries, callTitle: "iPhone / FaceTime", lang: .korean)
+        XCTAssertEqual(report.totalUtterances, 4)
+        XCTAssertEqual(report.remoteCount, 3)
+        XCTAssertEqual(report.myCount, 1)
+        XCTAssertFalse(report.summaryBullets.isEmpty)
+        XCTAssertTrue(report.schedulesAndTimes.contains(where: { $0.contains("오늘 오후 세 시") }))
+        XCTAssertTrue(report.numbersAndAmounts.contains(where: { $0.contains("문 앞") }))
+        XCTAssertTrue(report.requestsAndQuestions.contains(where: { $0.contains("괜찮을까요") }))
+        XCTAssertTrue(report.actionItems.contains(where: { $0.contains("문자 남겨 드리겠습니다") }))
+
+        let onePage = CallSummaryEngine.formatOnePagePlainText(entries: entries, callTitle: "iPhone / FaceTime", lang: .korean)
+        XCTAssertTrue(onePage.contains("CallSpeak 통화 기록 · 1페이지 요약 리포트"))
+        XCTAssertTrue(onePage.contains("[ 1. 전화 내용 핵심 요약 ]"))
+        XCTAssertTrue(onePage.contains("[ 2. 주요 정보 · 일정 · 요청 · 후속 조치 ]"))
+        XCTAssertTrue(onePage.contains("[ 3. 전체 대화 내용 ]"))
+    }
+
     func testLiveCaptionAccumulatorCleanAndDedup() {
         XCTAssertEqual(LiveCaptionTextAccumulator.clean("  안녕   하세요 \n 반갑습니다  "), "안녕 하세요 반갑습니다")
         XCTAssertTrue(LiveCaptionTextAccumulator.shouldCommit(candidate: "안녕하세요", lastCommitted: nil, elapsedSinceLastCommit: 10))

@@ -15,6 +15,10 @@ public final class TTSCoordinator: ObservableObject {
     /// In-memory-only transcript of spoken utterances for the current session.
     /// Never persisted automatically; only written when the user explicitly exports/saves.
     @Published public private(set) var sessionTranscript: [CallTranscriptEntry] = []
+    /// Archived completed calls (1 call = 1 page, in-memory only until saved).
+    @Published public private(set) var completedCalls: [CallSessionRecord] = []
+    @Published public private(set) var currentCallStartedAt: Date = Date()
+    @Published public private(set) var currentCallTitle: String?
     @Published public private(set) var ttsLevel: Float = 0
     @Published public private(set) var micLevel: Float = 0
     @Published public private(set) var isMicBridgeRunning: Bool = false
@@ -434,10 +438,89 @@ public final class TTSCoordinator: ObservableObject {
 
     public func clearSessionTranscript() {
         sessionTranscript.removeAll()
+        currentCallStartedAt = Date()
+        currentCallTitle = nil
+    }
+
+    public func clearAllCallSessions() {
+        sessionTranscript.removeAll()
+        completedCalls.removeAll()
+        currentCallStartedAt = Date()
+        currentCallTitle = nil
+    }
+
+    /// Archives the current non-empty call as its own 1-page record and begins a fresh call page.
+    public func startNewCallSession(title: String? = nil) {
+        if !sessionTranscript.isEmpty {
+            let nextNumber = completedCalls.count + 1
+            let resolvedTitle = currentCallTitle
+                ?? (settings.appLanguage == .english ? "Call #\(nextNumber)" : "통화 #\(nextNumber)")
+            let record = CallSessionRecord(
+                callNumber: nextNumber,
+                title: resolvedTitle,
+                startedAt: sessionTranscript.first?.timestamp ?? currentCallStartedAt,
+                endedAt: sessionTranscript.last?.timestamp ?? Date(),
+                entries: sessionTranscript
+            )
+            completedCalls.append(record)
+            sessionTranscript.removeAll()
+        }
+        currentCallStartedAt = Date()
+        currentCallTitle = title
+    }
+
+    /// Called when placing a new outgoing call from QuickDialView.
+    public func prepareForOutgoingCall() {
+        let label = settings.appLanguage == .english ? "iPhone Outgoing Call" : "iPhone 발신 통화"
+        if !sessionTranscript.isEmpty {
+            startNewCallSession(title: label)
+        } else {
+            currentCallStartedAt = Date()
+            currentCallTitle = label
+        }
+    }
+
+    public func deleteArchivedCall(_ id: UUID) {
+        completedCalls.removeAll { $0.id == id }
+    }
+
+    public func currentCallRecord() -> CallSessionRecord {
+        let nextNum = completedCalls.count + 1
+        let fallbackTitle = settings.appLanguage == .english ? "Current Call #\(nextNum)" : "현재 통화 #\(nextNum)"
+        return CallSessionRecord(
+            callNumber: nextNum,
+            title: currentCallTitle ?? fallbackTitle,
+            startedAt: sessionTranscript.first?.timestamp ?? currentCallStartedAt,
+            endedAt: sessionTranscript.last?.timestamp ?? Date(),
+            entries: sessionTranscript
+        )
+    }
+
+    public func summaryReport(for record: CallSessionRecord? = nil) -> CallSummaryReport {
+        let target = record ?? currentCallRecord()
+        return CallSummaryEngine.summarize(
+            entries: target.entries,
+            callTitle: target.title,
+            startedAt: target.startedAt,
+            endedAt: target.endedAt,
+            lang: settings.appLanguage
+        )
+    }
+
+    public func formattedOnePageReport(for record: CallSessionRecord? = nil, exportedAt: Date = Date()) -> String {
+        let target = record ?? currentCallRecord()
+        return CallSummaryEngine.formatOnePagePlainText(
+            entries: target.entries,
+            callTitle: target.title,
+            startedAt: target.startedAt,
+            endedAt: target.endedAt,
+            exportedAt: exportedAt,
+            lang: settings.appLanguage
+        )
     }
 
     public func formattedTranscriptText(exportedAt: Date = Date()) -> String {
-        CallTranscriptFormatter.formatPlainText(entries: sessionTranscript, exportedAt: exportedAt)
+        formattedOnePageReport(for: nil, exportedAt: exportedAt)
     }
 
     public func stopAllImmediately(clearQueue: Bool = true) {
@@ -545,6 +628,18 @@ public final class TTSCoordinator: ObservableObject {
 
     internal func handleActiveCallDetected(_ call: DetectedCallInfo?) {
         guard detectedActiveCall != call else { return }
+        if let newCall = call {
+            // Automatically separate each phone call onto its own 1-page session record.
+            let staleGap: TimeInterval = sessionTranscript.last.map { Date().timeIntervalSince($0.timestamp) } ?? 0
+            if !sessionTranscript.isEmpty && staleGap >= 20 {
+                startNewCallSession(title: newCall.appName)
+            } else if currentCallTitle == nil {
+                currentCallTitle = newCall.appName
+                if sessionTranscript.isEmpty {
+                    currentCallStartedAt = Date()
+                }
+            }
+        }
         detectedActiveCall = call
         evaluateAutoSwitchState()
     }

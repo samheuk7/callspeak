@@ -37,8 +37,10 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
   1. **Local Speaker Preview**: Plays only on your speakers/headphones (never sent to calls).
   2. **Call Output (TTS Only)**: Mutes your physical microphone and sends only synthesized TTS speech to the virtual call microphone.
   3. **Call Output (Mic + TTS Mix)**: Mixes your physical microphone and TTS speech to the virtual call output (local monitoring plays TTS only to prevent self-voice echo).
-- **Two-Way Call Transcript & `.txt` Export (`⌘S`)**:
-  - Records both **Me** (TTS utterances) and **Caller** (live transcribed speech) in chronological order in memory only, ready to copy or export as `.txt` after your call.
+- **One Call = One Page Summary Report & `.txt` / A4 `.pdf` Export (`⌘S`)**:
+  - Automatically separates each phone call onto its own single-page record (Call #1, Call #2, …) or lets you start a new call page anytime.
+  - Locally analyzes each call (100% offline, zero external APIs) to extract an **Executive Call Summary**, **Schedules & Times**, **Numbers/Locations**, **Requests & Questions**, and **Follow-up Action Items**.
+  - Exports the full single-call summary and two-way dialogue (**Me** + **Caller**) as a structured **1-page `.txt`** report or a print-ready **single-page A4 `.pdf`**.
   - Typed text and transcripts are never written to disk automatically unless you explicitly save them.
 - **Quick Dial via iPhone Continuity (`⌘D`)**:
   - Built-in keypad dials directly through macOS Continuity Calling (`tel://`) and can automatically switch to Call TTS mode and start live caller captions.

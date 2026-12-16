@@ -272,6 +272,7 @@ struct QuickDialView: View {
         }
 
         if NSWorkspace.shared.open(url) {
+            coordinator.prepareForOutgoingCall()
             if coordinator.settings.autoStartCaptionsOnDial && !coordinator.captionStatus.isActive {
                 coordinator.startLiveCaptions()
             }
