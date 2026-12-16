@@ -61,25 +61,30 @@ struct MainView: View {
         }
         .foregroundStyle(theme.textPrimary)
         .frame(
-            minWidth: 380,
-            idealWidth: 420,
+            minWidth: 320,
+            idealWidth: 348,
             maxWidth: .infinity,
-            minHeight: 540,
-            idealHeight: 645,
+            minHeight: 520,
+            idealHeight: 620,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
-                let minW: CGFloat = 420
-                let minH: CGFloat = 645
-                if window.frame.size.width < minW || window.frame.size.height < minH {
-                    var frame = window.frame
-                    let targetW = max(frame.size.width, minW)
-                    let targetH = max(frame.size.height, minH)
-                    frame.origin.y -= (targetH - frame.size.height)
+                let targetW: CGFloat = 348
+                let minH: CGFloat = 620
+                var frame = window.frame
+                var changed = false
+                if frame.size.width > 365 || frame.size.width < 320 {
                     frame.size.width = targetW
-                    frame.size.height = targetH
+                    changed = true
+                }
+                if frame.size.height < minH {
+                    frame.origin.y -= (minH - frame.size.height)
+                    frame.size.height = minH
+                    changed = true
+                }
+                if changed {
                     window.setFrame(frame, display: true, animate: false)
                 }
             }
@@ -308,17 +313,17 @@ struct MainView: View {
     private var compactConnectionLabel: String {
         switch coordinator.settings.outputMode {
         case .localPreview:
-            return t("미리 듣기", "Preview")
+            return t("미리듣기", "Preview")
         case .callTTSOnly:
-            if let dev = coordinator.selectedVirtualDevice {
-                return "\(t("통화", "Call")) · \(dev.name)"
+            if coordinator.selectedVirtualDevice != nil {
+                return t("통화 연결", "Call Out")
             }
-            return t("가상 장치 필요", "No Virtual Mic")
+            return t("장치 필요", "No Mic")
         case .callMixedWithMic:
-            if let dev = coordinator.selectedVirtualDevice {
-                return "\(t("혼합", "Mix")) · \(dev.name)"
+            if coordinator.selectedVirtualDevice != nil {
+                return t("혼합 연결", "Mix Out")
             }
-            return t("마이크 혼합", "Mic + TTS")
+            return t("혼합 필요", "Mix")
         }
     }
 
@@ -434,31 +439,31 @@ struct MainView: View {
 
             if isExpanded {
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 let isDictating = coordinator.dictationStatus.isActive
                 Button {
                     coordinator.toggleMicDictation()
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3.5) {
                         if coordinator.dictationStatus.isListening {
                             LiveWaveformBars(
                                 level: coordinator.dictationLevel,
                                 active: true,
                                 tint: .white
                             )
-                            .scaleEffect(0.72)
-                            .frame(width: 18, height: 13)
+                            .scaleEffect(0.68)
+                            .frame(width: 16, height: 12)
                         } else {
                             Image(systemName: isDictating ? "stop.fill" : "mic.fill")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.system(size: 10.5, weight: .bold))
                         }
-                        Text(isDictating ? t("입력 중지", "Stop") : t("말해서 입력", "Dictate"))
-                            .font(.system(size: 11.5, weight: .bold))
+                        Text(isDictating ? t("중지", "Stop") : t("말해서 입력", "Dictate"))
+                            .font(.system(size: 11, weight: .bold))
                             .lineLimit(1)
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4.5)
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 4)
                     .background(
                         Capsule()
                             .fill(isDictating ? Color(red: 0.88, green: 0.22, blue: 0.22) : Color(red: 0.36, green: 0.34, blue: 0.88))
@@ -468,7 +473,7 @@ struct MainView: View {
                 .help(t("맥북 마이크에 말하면 실시간으로 텍스트가 입력됩니다 (⌘M)", "Speak into your MacBook microphone to generate text in real time (⌘M)"))
                 .accessibilityLabel(t("맥북 마이크로 말해서 텍스트 입력", "Voice dictation into text editor"))
 
-                composerActionButton(title: t("붙여 넣기", "Paste"), systemImage: "doc.on.clipboard", disabled: false) {
+                composerActionButton(title: t("붙여넣기", "Paste"), systemImage: "doc.on.clipboard", disabled: false) {
                     if let pasted = NSPasteboard.general.string(forType: .string) {
                         coordinator.inputText = pasted
                     }
@@ -600,15 +605,16 @@ struct MainView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
             }
             .foregroundStyle(disabled ? theme.textDisabled : theme.textPrimary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4.5)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
             .background(Capsule().fill(disabled ? theme.controlFillDisabled : theme.controlFill))
             .overlay(Capsule().strokeBorder(disabled ? theme.border : theme.strongBorder, lineWidth: 1))
         }
@@ -716,11 +722,11 @@ struct MainView: View {
                     Button {
                         coordinator.speakInputImmediately()
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Image(systemName: isCallMode ? "phone.arrow.up.right.fill" : "play.fill")
-                                .font(.system(size: 12.5, weight: .bold))
+                                .font(.system(size: 12, weight: .bold))
                             Text(isCallMode ? t("통화로 읽기", "Speak") : t("읽기 시작", "Speak"))
-                                .font(.system(size: 13, weight: .bold))
+                                .font(.system(size: 12.5, weight: .bold))
                                 .lineLimit(1)
                             KeycapBadge(label: "⌘↩", onAccent: true)
                         }
@@ -752,11 +758,11 @@ struct MainView: View {
                             activeTab = .dial
                         }
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Image(systemName: "phone.fill")
-                                .font(.system(size: 12.5, weight: .bold))
+                                .font(.system(size: 12, weight: .bold))
                             Text(t("전화 걸기", "Dial"))
-                                .font(.system(size: 13, weight: .bold))
+                                .font(.system(size: 12.5, weight: .bold))
                                 .lineLimit(1)
                             KeycapBadge(label: "⌘D", onAccent: true)
                         }

@@ -462,11 +462,11 @@ public enum AutoSwitchState: Equatable, Sendable {
         case .off:
             return en ? "Auto Off" : "자동 꺼짐"
         case .idleDictation:
-            return en ? "Auto · Mic→Text" : "자동 · 말→텍스트"
-        case .inCall(let appName):
-            return en ? "Auto · Call (\(appName))" : "자동 · 통화 (\(appName))"
+            return en ? "Auto · Mic" : "자동 · 말→글"
+        case .inCall:
+            return en ? "Auto · Call" : "자동 · 통화"
         case .waitingForPermissions:
-            return en ? "Auto · Setup Needed" : "자동 · 권한 필요"
+            return en ? "Setup" : "권한 필요"
         }
     }
 }
