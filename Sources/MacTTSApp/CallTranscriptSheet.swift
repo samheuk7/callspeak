@@ -43,6 +43,25 @@ struct CallTranscriptView: View {
                         .foregroundStyle(theme.textSecondary)
                     }
                     Spacer()
+
+                    Button {
+                        coordinator.toggleLiveCaptions()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: coordinator.captionStatus.isActive ? "stop.fill" : "ear.badge.waveform")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(coordinator.captionStatus.isActive ? t("자막 중지", "Stop") : t("실시간 자막", "Live STT"))
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4.5)
+                        .background(
+                            Capsule()
+                                .fill(coordinator.captionStatus.isActive ? Color(red: 0.85, green: 0.22, blue: 0.20) : Color(red: 0.09, green: 0.62, blue: 0.34))
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 // Action Buttons Row
@@ -138,17 +157,17 @@ struct CallTranscriptView: View {
             )
 
             // Transcript List
-            if coordinator.sessionTranscript.isEmpty {
+            if coordinator.sessionTranscript.isEmpty && coordinator.liveCaptionText.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "text.bubble")
                         .font(.system(size: 28))
                         .foregroundStyle(theme.textMuted)
-                    Text(t("아직 기록된 발화 내용이 없습니다.", "No spoken messages yet."))
+                    Text(t("아직 기록된 통화 내용이 없습니다.", "No call transcript yet."))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(theme.textPrimary)
                     Text(t(
-                        "통화 중 CallSpeak으로 읽은 문장들이 시간순으로 이곳에 모이며, 통화가 끝난 뒤 텍스트(.txt) 파일로 저장할 수 있습니다.",
-                        "Messages spoken via CallSpeak appear here in order so you can export them as a .txt file after your call."
+                        "내가 TTS로 읽은 문장과 '실시간 자막'으로 인식된 상대방 음성이 시간순으로 이곳에 모이며, 통화 후 .txt 파일로 저장할 수 있습니다.",
+                        "Both your spoken TTS messages and real-time transcribed caller speech appear here in order and can be exported to a .txt file."
                     ))
                     .font(.system(size: 12))
                     .foregroundStyle(theme.textSecondary)
@@ -165,37 +184,97 @@ struct CallTranscriptView: View {
                         .strokeBorder(theme.border, lineWidth: 1)
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(coordinator.sessionTranscript) { entry in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Text(formatTime(entry.timestamp))
-                                        .font(.system(size: 11.5, weight: .bold).monospacedDigit())
-                                        .foregroundStyle(theme.accentBlue)
-                                    Text(entry.outputMode.shortTitle(lang: lang))
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(theme.textPrimary)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(coordinator.sessionTranscript) { entry in
+                                let isRemote = (entry.speaker == .remote)
+                                let speakerColor = isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34) : theme.accentBlue
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        Text(entry.speaker.label(lang: lang))
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 1.5)
+                                            .background(Capsule().fill(speakerColor))
+
+                                        Text(formatTime(entry.timestamp))
+                                            .font(.system(size: 11.5, weight: .bold).monospacedDigit())
+                                            .foregroundStyle(speakerColor)
+
+                                        Text(
+                                            isRemote
+                                                ? t("실시간 자막", "Live STT")
+                                                : entry.outputMode.shortTitle(lang: lang)
+                                        )
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(theme.textSecondary)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1.5)
                                         .background(Capsule().fill(theme.controlFill))
+                                    }
+                                    Text(entry.text)
+                                        .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize)))
+                                        .foregroundStyle(theme.textPrimary)
+                                        .textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Text(entry.text)
-                                    .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize)))
-                                    .foregroundStyle(theme.textPrimary)
-                                    .textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                .padding(11)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.08 : 0.14) : theme.cardBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(isRemote ? Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.35) : theme.border, lineWidth: 1)
+                                )
+                                .id(entry.id)
                             }
-                            .padding(11)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(theme.cardBg)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .strokeBorder(theme.border, lineWidth: 1)
-                            )
+
+                            if !coordinator.liveCaptionText.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(Color(red: 0.10, green: 0.68, blue: 0.32))
+                                            .frame(width: 7, height: 7)
+                                        Text(t("상대방 (인식 중…)", "Caller (Live…)"))
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(Color(red: 0.09, green: 0.62, blue: 0.34))
+                                    }
+                                    Text(coordinator.liveCaptionText)
+                                        .font(.system(size: CGFloat(coordinator.settings.textSize.editorFontSize), weight: .medium))
+                                        .foregroundStyle(theme.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(11)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(theme.isLight ? 0.12 : 0.20))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(Color(red: 0.09, green: 0.62, blue: 0.34).opacity(0.55), lineWidth: 1.5)
+                                )
+                                .id("transcript-live-tail")
+                            }
+                        }
+                    }
+                    .onChange(of: coordinator.liveCaptionText) { _ in
+                        if !coordinator.liveCaptionText.isEmpty {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                proxy.scrollTo("transcript-live-tail", anchor: .bottom)
+                            }
+                        }
+                    }
+                    .onChange(of: coordinator.sessionTranscript.count) { _ in
+                        if let last = coordinator.sessionTranscript.last {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                proxy.scrollTo(last.id, anchor: .bottom)
+                            }
                         }
                     }
                 }

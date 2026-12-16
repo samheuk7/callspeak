@@ -66,7 +66,11 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 김태범 (TaeBeom Kim). All rights reserved.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>마이크 + TTS 혼합 모드에서 실제 마이크 음성을 TTS 음성과 함께 통화용 가상 오디오 장치로 전달하기 위해 마이크 접근 권한이 필요합니다.</string>
+    <string>맥북 마이크로 말해서 실시간 텍스트를 입력(음성 받아쓰기)하거나 마이크 + TTS 혼합 모드에서 음성을 전달하기 위해 마이크 접근 권한이 필요합니다.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>전화 통화 중 상대방의 음성을 캡처하여 실시간 자막으로 변환하기 위해 시스템 오디오 녹음 권한이 필요합니다.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>통화 상대방의 음성을 실시간 텍스트 자막으로 인식하여 화면에 표시하기 위해 음성 인식 권한이 필요합니다.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

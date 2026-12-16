@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
+import Speech
 
 @MainActor
 public final class TTSCoordinator: ObservableObject {
@@ -18,6 +19,22 @@ public final class TTSCoordinator: ObservableObject {
     @Published public private(set) var micLevel: Float = 0
     @Published public private(set) var isMicBridgeRunning: Bool = false
     @Published public private(set) var microphonePermission: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+
+    // MARK: - Real-Time Incoming Call Captions (STT)
+    @Published public private(set) var captionStatus: LiveCaptionStatus = .idle
+    @Published public private(set) var liveCaptionText: String = ""
+    @Published public private(set) var incomingAudioLevel: Float = 0
+    @Published public private(set) var showCaptionSilenceHint: Bool = false
+    @Published public private(set) var speechPermission: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus()
+    @Published public private(set) var systemAudioSetupState: SystemAudioSetupState = .notChecked
+
+    // MARK: - MacBook Microphone Voice-to-Text Dictation (into inputText)
+    @Published public private(set) var dictationStatus: MicDictationStatus = .idle
+    @Published public private(set) var dictationLevel: Float = 0
+
+    // MARK: - Smart Auto-Switch (Idle MacBook Mic→Text ↔ Active Call Live Captions)
+    @Published public private(set) var detectedActiveCall: DetectedCallInfo?
+    @Published public private(set) var autoSwitchState: AutoSwitchState = .off
 
     // MARK: - Voices
     @Published public private(set) var allInstalledVoices: [VoiceInfo] = []
@@ -42,10 +59,17 @@ public final class TTSCoordinator: ObservableObject {
     private let deviceManager: AudioDeviceManager
     private let router: AudioOutputRouter
     private let synthesisEngine: SpeechSynthesisEngine
+    private let liveCaptionEngine: LiveCaptionEngine
+    private let micDictationEngine: MicDictationEngine
+    private let callActivityMonitor: CallActivityMonitor
     private let settingsStore: SettingsStore
 
     private var activeRoutingDeviceUIDs: Set<String> = []
     private var isShuttingDown = false
+    private var isAutoSwitchActivated = false
+    private var preCallOutputMode: OutputMode?
+    private var autoStartedCaptionsForCall = false
+    private var resumeAutoDictationAfterTTS = false
 
     public init(
         settingsStore: SettingsStore = SettingsStore(),
@@ -58,6 +82,9 @@ public final class TTSCoordinator: ObservableObject {
         self.deviceManager = deviceManager
         self.router = router
         self.synthesisEngine = SpeechSynthesisEngine(router: router, voiceCatalog: voiceCatalog)
+        self.liveCaptionEngine = LiveCaptionEngine()
+        self.micDictationEngine = MicDictationEngine()
+        self.callActivityMonitor = CallActivityMonitor()
         self.settings = settingsStore.loadSettings()
         self.quickPhrases = settingsStore.loadQuickPhrases()
 
@@ -93,6 +120,24 @@ public final class TTSCoordinator: ObservableObject {
 
     public var physicalInputDevices: [AudioDeviceInfo] {
         audioDevices.filter { !$0.isVirtual && $0.canInput }
+    }
+
+    public var allInputDevices: [AudioDeviceInfo] {
+        audioDevices.filter(\.canInput)
+    }
+
+    public var selectedCaptionInputDevice: AudioDeviceInfo? {
+        if let uid = settings.selectedCaptionInputUID,
+           let match = allInputDevices.first(where: { $0.uid == uid }) {
+            return match
+        }
+        return physicalInputDevices.first(where: \.isDefaultInput)
+            ?? physicalInputDevices.first
+            ?? allInputDevices.first
+    }
+
+    public var recentRemoteCaptions: [CallTranscriptEntry] {
+        Array(sessionTranscript.filter { $0.speaker == .remote }.suffix(4))
     }
 
     public var hasVirtualAudioDevice: Bool {
@@ -238,6 +283,7 @@ public final class TTSCoordinator: ObservableObject {
                 if granted && self.settings.outputMode == .callMixedWithMic {
                     self.startMicBridgeIfConfigured()
                 }
+                self.evaluateAutoSwitchState()
             }
         }
     }
@@ -291,6 +337,10 @@ public final class TTSCoordinator: ObservableObject {
     }
 
     public func speakTextImmediately(_ rawText: String, modeOverride: OutputMode? = nil) {
+        if dictationStatus.isActive {
+            resumeAutoDictationAfterTTS = settings.autoSwitchEnabled && detectedActiveCall == nil
+            stopMicDictation()
+        }
         let trimmed = TextChunker.normalize(rawText)
         guard !trimmed.isEmpty else {
             status = .error("읽을 문장을 입력하거나 붙여 넣어 주세요.")
@@ -363,6 +413,7 @@ public final class TTSCoordinator: ObservableObject {
         synthesisEngine.stopPlayback(keepMicBridgeActive: settings.outputMode == .callMixedWithMic && isMicBridgeRunning)
         activeItem = nil
         status = .idle
+        scheduleAutoDictationResumeIfNeeded()
     }
 
     /// Cancels current playback AND removes all pending items in the queue immediately.
@@ -371,6 +422,7 @@ public final class TTSCoordinator: ObservableObject {
         synthesisEngine.stopPlayback(keepMicBridgeActive: settings.outputMode == .callMixedWithMic && isMicBridgeRunning)
         activeItem = nil
         status = .idle
+        scheduleAutoDictationResumeIfNeeded()
     }
 
     public func removeQueueItem(_ id: UUID) {
@@ -399,8 +451,209 @@ public final class TTSCoordinator: ObservableObject {
 
     public func shutdownForAppTermination() {
         isShuttingDown = true
+        callActivityMonitor.stopMonitoring()
         deviceManager.stopMonitoring()
+        liveCaptionEngine.stop()
+        micDictationEngine.stop()
         stopAllImmediately(clearQueue: true)
+    }
+
+    // MARK: - Smart Auto-Switch (Idle Voice→Text ↔ Incoming/Active Call Mode)
+
+    /// Activates background call detection & automatic mode switching once the app UI is live.
+    public func activateAutoSwitchMonitoring() {
+        guard !isAutoSwitchActivated else { return }
+        isAutoSwitchActivated = true
+        callActivityMonitor.startMonitoring()
+        evaluateAutoSwitchState()
+    }
+
+    public func toggleAutoSwitch() {
+        settings.autoSwitchEnabled.toggle()
+        if !settings.autoSwitchEnabled {
+            resumeAutoDictationAfterTTS = false
+            if dictationStatus.isActive {
+                stopMicDictation()
+            }
+            if autoStartedCaptionsForCall {
+                stopLiveCaptions()
+                autoStartedCaptionsForCall = false
+            }
+            if let prev = preCallOutputMode {
+                settings.outputMode = prev
+                preCallOutputMode = nil
+            }
+            autoSwitchState = .off
+        } else {
+            evaluateAutoSwitchState()
+        }
+    }
+
+    public func evaluateAutoSwitchState() {
+        guard isAutoSwitchActivated, !isShuttingDown else { return }
+        guard settings.autoSwitchEnabled else {
+            autoSwitchState = .off
+            return
+        }
+
+        if let call = detectedActiveCall {
+            // Active or incoming call detected: switch to Call TTS + Live Caller Captions
+            autoSwitchState = .inCall(appName: call.appName)
+            resumeAutoDictationAfterTTS = false
+
+            if dictationStatus.isActive {
+                stopMicDictation()
+            }
+
+            if hasVirtualAudioDevice && !settings.outputMode.sendsToCall {
+                preCallOutputMode = settings.outputMode
+                settings.outputMode = .callTTSOnly
+            }
+
+            if !captionStatus.isActive && speechPermission == .authorized {
+                autoStartedCaptionsForCall = true
+                startLiveCaptions()
+            }
+            return
+        }
+
+        // No active call: restore post-call state if we auto-entered call mode
+        if autoStartedCaptionsForCall {
+            stopLiveCaptions()
+            autoStartedCaptionsForCall = false
+        }
+        if let prev = preCallOutputMode {
+            settings.outputMode = prev
+            preCallOutputMode = nil
+        }
+
+        // Idle mode: automatically listen on MacBook mic to generate text when permissions are granted
+        guard speechPermission == .authorized && microphonePermission == .authorized else {
+            autoSwitchState = .waitingForPermissions
+            return
+        }
+
+        autoSwitchState = .idleDictation
+        if !status.isActive && !dictationStatus.isActive && selectedMicrophoneDevice != nil {
+            startMicDictation()
+        }
+    }
+
+    internal func handleActiveCallDetected(_ call: DetectedCallInfo?) {
+        guard detectedActiveCall != call else { return }
+        detectedActiveCall = call
+        evaluateAutoSwitchState()
+    }
+
+    private func scheduleAutoDictationResumeIfNeeded() {
+        guard resumeAutoDictationAfterTTS else { return }
+        resumeAutoDictationAfterTTS = false
+        guard settings.autoSwitchEnabled, detectedActiveCall == nil else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard let self, !self.isShuttingDown, !self.status.isActive else { return }
+            self.evaluateAutoSwitchState()
+        }
+    }
+
+    // MARK: - MacBook Mic Voice-to-Text Dictation
+
+    public func toggleMicDictation() {
+        if dictationStatus.isActive {
+            stopMicDictation()
+        } else {
+            startMicDictation()
+        }
+    }
+
+    public func startMicDictation() {
+        micDictationEngine.start(
+            existingText: inputText,
+            language: settings.captionLanguage,
+            microphoneDevice: selectedMicrophoneDevice,
+            appLanguage: settings.appLanguage
+        )
+    }
+
+    public func stopMicDictation() {
+        micDictationEngine.stop()
+        dictationLevel = 0
+    }
+
+    public func clearInputText() {
+        inputText = ""
+        if dictationStatus.isActive {
+            micDictationEngine.resetBaseText("")
+        }
+    }
+
+    // MARK: - Live Caller Captioning (Real-Time STT) & Setup Permissions
+
+    public var shouldPresentInitialSetup: Bool {
+        !settings.hasCompletedInitialSetup || speechPermission != .authorized
+    }
+
+    public func refreshAllPermissions() {
+        microphonePermission = AVCaptureDevice.authorizationStatus(for: .audio)
+        speechPermission = SFSpeechRecognizer.authorizationStatus()
+        liveCaptionEngine.refreshAuthorizationStatus()
+        refreshAudioDevices(isSystemTopologyEvent: false)
+        evaluateAutoSwitchState()
+    }
+
+    public func requestSpeechRecognitionPermission() {
+        let current = SFSpeechRecognizer.authorizationStatus()
+        speechPermission = current
+        guard current == .notDetermined else { return }
+        SFSpeechRecognizer.requestAuthorization { [weak self] newStatus in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.speechPermission = newStatus
+                self.liveCaptionEngine.refreshAuthorizationStatus()
+                self.evaluateAutoSwitchState()
+            }
+        }
+    }
+
+    public func requestSystemAudioCapturePermission() {
+        systemAudioSetupState = .checking
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                try await IncomingAudioCapturer.probeSystemAudioCapturePermission()
+                self.systemAudioSetupState = .ready
+            } catch {
+                self.systemAudioSetupState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    public func completeInitialSetup() {
+        settings.hasCompletedInitialSetup = true
+    }
+
+    public func toggleLiveCaptions() {
+        if captionStatus.isActive {
+            stopLiveCaptions()
+        } else {
+            startLiveCaptions()
+        }
+    }
+
+    public func startLiveCaptions() {
+        liveCaptionEngine.start(
+            language: settings.captionLanguage,
+            source: settings.captionAudioSource,
+            inputDevice: selectedCaptionInputDevice,
+            appLanguage: settings.appLanguage
+        )
+    }
+
+    public func stopLiveCaptions() {
+        liveCaptionEngine.stop()
+        liveCaptionText = ""
+        incomingAudioLevel = 0
+        showCaptionSilenceHint = false
     }
 
     // MARK: - Quick Phrases (Stored locally ONLY when explicitly saved by user)
@@ -563,6 +816,23 @@ public final class TTSCoordinator: ObservableObject {
                 stopSpeakingKeepQueue()
             }
         }
+
+        let captionConfigChanged =
+            previous.captionLanguage != settings.captionLanguage ||
+            previous.captionAudioSource != settings.captionAudioSource ||
+            previous.selectedCaptionInputUID != settings.selectedCaptionInputUID
+
+        if captionConfigChanged && captionStatus.isActive {
+            startLiveCaptions()
+        }
+
+        if previous.captionLanguage != settings.captionLanguage && dictationStatus.isActive {
+            startMicDictation()
+        }
+
+        if previous.autoSwitchEnabled != settings.autoSwitchEnabled {
+            evaluateAutoSwitchState()
+        }
     }
 
     private func wireCallbacks() {
@@ -599,6 +869,7 @@ public final class TTSCoordinator: ObservableObject {
                 self.startPlaying(item: next)
             } else {
                 self.status = .completed
+                self.scheduleAutoDictationResumeIfNeeded()
             }
         }
 
@@ -606,6 +877,58 @@ public final class TTSCoordinator: ObservableObject {
             guard let self else { return }
             self.activeItem = nil
             self.status = .error(message)
+        }
+
+        liveCaptionEngine.onStatusChanged = { [weak self] newStatus in
+            guard let self else { return }
+            self.captionStatus = newStatus
+            self.speechPermission = SFSpeechRecognizer.authorizationStatus()
+            if newStatus.isListening && self.settings.captionAudioSource == .systemAudio {
+                self.systemAudioSetupState = .ready
+            }
+        }
+
+        liveCaptionEngine.onPartialTextChanged = { [weak self] partial in
+            self?.liveCaptionText = partial
+        }
+
+        liveCaptionEngine.onFinalUtterance = { [weak self] text in
+            guard let self else { return }
+            self.sessionTranscript.append(
+                CallTranscriptEntry(
+                    timestamp: Date(),
+                    text: text,
+                    outputMode: self.settings.outputMode,
+                    speaker: .remote
+                )
+            )
+        }
+
+        liveCaptionEngine.onAudioLevelChanged = { [weak self] level in
+            self?.incomingAudioLevel = level
+        }
+
+        liveCaptionEngine.onSilenceHintChanged = { [weak self] show in
+            self?.showCaptionSilenceHint = show
+        }
+
+        micDictationEngine.onStatusChanged = { [weak self] newStatus in
+            guard let self else { return }
+            self.dictationStatus = newStatus
+            self.microphonePermission = AVCaptureDevice.authorizationStatus(for: .audio)
+            self.speechPermission = SFSpeechRecognizer.authorizationStatus()
+        }
+
+        micDictationEngine.onComposedTextChanged = { [weak self] text in
+            self?.inputText = text
+        }
+
+        micDictationEngine.onAudioLevelChanged = { [weak self] level in
+            self?.dictationLevel = level
+        }
+
+        callActivityMonitor.onActiveCallChanged = { [weak self] detected in
+            self?.handleActiveCallDetected(detected)
         }
     }
 }

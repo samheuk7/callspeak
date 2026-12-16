@@ -372,22 +372,192 @@ public struct QueueItem: Identifiable, Equatable, Sendable {
     }
 }
 
+public enum TranscriptSpeaker: String, Codable, Equatable, Sendable {
+    case me
+    case remote
+
+    public func label(lang: AppLanguage) -> String {
+        switch self {
+        case .me:
+            return lang == .english ? "Me" : "나"
+        case .remote:
+            return lang == .english ? "Caller" : "상대방"
+        }
+    }
+}
+
+public enum CaptionLanguage: String, CaseIterable, Codable, Identifiable, Sendable {
+    case korean = "ko-KR"
+    case english = "en-US"
+
+    public var id: String { rawValue }
+
+    public var locale: Locale { Locale(identifier: rawValue) }
+
+    public func title(lang: AppLanguage) -> String {
+        switch self {
+        case .korean: return lang == .english ? "Korean (ko-KR)" : "한국어 (ko-KR)"
+        case .english: return lang == .english ? "English (en-US)" : "영어 (en-US)"
+        }
+    }
+
+    public var shortTag: String {
+        switch self {
+        case .korean: return "한국어"
+        case .english: return "EN"
+        }
+    }
+}
+
+public enum CaptionAudioSource: String, CaseIterable, Codable, Identifiable, Sendable {
+    case systemAudio
+    case inputDevice
+
+    public var id: String { rawValue }
+
+    public func title(lang: AppLanguage) -> String {
+        switch self {
+        case .systemAudio:
+            return lang == .english ? "Call / System Audio (Auto)" : "통화 · 시스템 소리 (자동)"
+        case .inputDevice:
+            return lang == .english ? "Specific Input Device" : "지정 오디오 입력 장치"
+        }
+    }
+
+    public func summary(lang: AppLanguage) -> String {
+        switch self {
+        case .systemAudio:
+            return lang == .english
+                ? "Captures incoming call voice from FaceTime, iPhone Continuity, Zoom, etc. while excluding CallSpeak's own TTS."
+                : "FaceTime, iPhone 연동 통화, Zoom 등의 상대방 소리를 자동 캡처합니다(CallSpeak 자체 TTS 제외)."
+        case .inputDevice:
+            return lang == .english
+                ? "Transcribes live audio from a chosen microphone or virtual input device."
+                : "선택한 마이크 또는 가상 입력 장치의 소리를 실시간 텍스트로 변환합니다."
+        }
+    }
+}
+
+public struct DetectedCallInfo: Equatable, Sendable {
+    public let appName: String
+    public let bundleID: String
+    public let pid: pid_t
+
+    public init(appName: String, bundleID: String, pid: pid_t) {
+        self.appName = appName
+        self.bundleID = bundleID
+        self.pid = pid
+    }
+}
+
+public enum AutoSwitchState: Equatable, Sendable {
+    case off
+    case idleDictation
+    case inCall(appName: String)
+    case waitingForPermissions
+
+    public func shortLabel(lang: AppLanguage) -> String {
+        let en = (lang == .english)
+        switch self {
+        case .off:
+            return en ? "Auto Off" : "자동 꺼짐"
+        case .idleDictation:
+            return en ? "Auto · Mic→Text" : "자동 · 말→텍스트"
+        case .inCall(let appName):
+            return en ? "Auto · Call (\(appName))" : "자동 · 통화 (\(appName))"
+        case .waitingForPermissions:
+            return en ? "Auto · Setup Needed" : "자동 · 권한 필요"
+        }
+    }
+}
+
+public enum SystemAudioSetupState: Equatable, Sendable {
+    case notChecked
+    case checking
+    case ready
+    case failed(String)
+
+    public var isReady: Bool {
+        if case .ready = self { return true }
+        return false
+    }
+}
+
+public enum MicDictationStatus: Equatable, Sendable {
+    case idle
+    case starting
+    case listening
+    case permissionRequired(String)
+    case error(String)
+
+    public var isListening: Bool {
+        if case .listening = self { return true }
+        return false
+    }
+
+    public var isActive: Bool {
+        switch self {
+        case .starting, .listening: return true
+        default: return false
+        }
+    }
+}
+
+public enum LiveCaptionStatus: Equatable, Sendable {
+    case idle
+    case starting
+    case listening
+    case permissionRequired(String)
+    case error(String)
+
+    public var isListening: Bool {
+        if case .listening = self { return true }
+        return false
+    }
+
+    public var isActive: Bool {
+        switch self {
+        case .starting, .listening: return true
+        default: return false
+        }
+    }
+
+    public func label(lang: AppLanguage) -> String {
+        let en = (lang == .english)
+        switch self {
+        case .idle:
+            return en ? "Caption Off" : "자막 대기 중"
+        case .starting:
+            return en ? "Starting…" : "연결 중…"
+        case .listening:
+            return en ? "Listening" : "상대방 듣는 중"
+        case .permissionRequired(let msg):
+            return msg
+        case .error(let msg):
+            return msg
+        }
+    }
+}
+
 public struct CallTranscriptEntry: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let timestamp: Date
     public let text: String
     public let outputMode: OutputMode
+    public let speaker: TranscriptSpeaker
 
     public init(
         id: UUID = UUID(),
         timestamp: Date = Date(),
         text: String,
-        outputMode: OutputMode
+        outputMode: OutputMode,
+        speaker: TranscriptSpeaker = .me
     ) {
         self.id = id
         self.timestamp = timestamp
         self.text = text
         self.outputMode = outputMode
+        self.speaker = speaker
     }
 }
 
@@ -411,7 +581,14 @@ public enum CallTranscriptFormatter {
         ]
 
         for entry in entries {
-            lines.append("[\(timeFmt.string(from: entry.timestamp))] (\(entry.outputMode.title))")
+            let tag: String
+            switch entry.speaker {
+            case .me:
+                tag = "나 · \(entry.outputMode.title)"
+            case .remote:
+                tag = "상대방 · 실시간 자막"
+            }
+            lines.append("[\(timeFmt.string(from: entry.timestamp))] (\(tag))")
             lines.append(entry.text)
             lines.append("")
         }
@@ -512,6 +689,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var showNoveltyVoices: Bool
     public var textSize: AppTextSize
     public var appLanguage: AppLanguage
+    public var captionLanguage: CaptionLanguage
+    public var captionAudioSource: CaptionAudioSource
+    public var selectedCaptionInputUID: String?
+    public var autoStartCaptionsOnDial: Bool
+    public var autoSwitchEnabled: Bool
+    public var hasCompletedInitialSetup: Bool
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -526,7 +709,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
         voiceFilter: VoiceLanguageFilter = .koreanAndEnglish,
         showNoveltyVoices: Bool = false,
         textSize: AppTextSize = .medium,
-        appLanguage: AppLanguage = .korean
+        appLanguage: AppLanguage = .korean,
+        captionLanguage: CaptionLanguage = .korean,
+        captionAudioSource: CaptionAudioSource = .systemAudio,
+        selectedCaptionInputUID: String? = nil,
+        autoStartCaptionsOnDial: Bool = true,
+        autoSwitchEnabled: Bool = true,
+        hasCompletedInitialSetup: Bool = false
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -541,6 +730,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.showNoveltyVoices = showNoveltyVoices
         self.textSize = textSize
         self.appLanguage = appLanguage
+        self.captionLanguage = captionLanguage
+        self.captionAudioSource = captionAudioSource
+        self.selectedCaptionInputUID = selectedCaptionInputUID
+        self.autoStartCaptionsOnDial = autoStartCaptionsOnDial
+        self.autoSwitchEnabled = autoSwitchEnabled
+        self.hasCompletedInitialSetup = hasCompletedInitialSetup
     }
 
     public init(from decoder: Decoder) throws {
@@ -558,5 +753,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         showNoveltyVoices = try c.decodeIfPresent(Bool.self, forKey: .showNoveltyVoices) ?? false
         textSize = try c.decodeIfPresent(AppTextSize.self, forKey: .textSize) ?? .medium
         appLanguage = try c.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .korean
+        captionLanguage = try c.decodeIfPresent(CaptionLanguage.self, forKey: .captionLanguage) ?? .korean
+        captionAudioSource = try c.decodeIfPresent(CaptionAudioSource.self, forKey: .captionAudioSource) ?? .systemAudio
+        selectedCaptionInputUID = try c.decodeIfPresent(String.self, forKey: .selectedCaptionInputUID)
+        autoStartCaptionsOnDial = try c.decodeIfPresent(Bool.self, forKey: .autoStartCaptionsOnDial) ?? true
+        autoSwitchEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchEnabled) ?? true
+        hasCompletedInitialSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedInitialSetup) ?? false
     }
 }

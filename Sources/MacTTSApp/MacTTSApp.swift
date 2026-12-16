@@ -28,6 +28,7 @@ struct MacTTSDesktopApp: App {
     @NSApplicationDelegateAdaptor(AppTerminationDelegate.self) private var appDelegate
     @StateObject private var coordinator = TTSCoordinator()
     @State private var showSetupGuide = false
+    @State private var didBootstrapOnLaunch = false
     @State private var activeTab: AppTab = .speak
 
     var body: some Scene {
@@ -41,6 +42,14 @@ struct MacTTSDesktopApp: App {
                 appDelegate.onTerminate = { [weak coordinator] in
                     Task { @MainActor in
                         coordinator?.shutdownForAppTermination()
+                    }
+                }
+                if !didBootstrapOnLaunch {
+                    didBootstrapOnLaunch = true
+                    coordinator.refreshAllPermissions()
+                    coordinator.activateAutoSwitchMonitoring()
+                    if coordinator.shouldPresentInitialSetup {
+                        activeTab = .settings
                     }
                 }
             }
@@ -123,6 +132,20 @@ struct MacTTSDesktopApp: App {
                 }
                 .keyboardShortcut("r", modifiers: [.command])
 
+                Button(en ? "Permissions & Initial Setup" : "권한 및 초기 세팅") {
+                    activeTab = .settings
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+
+                Button(
+                    coordinator.settings.autoSwitchEnabled
+                        ? (en ? "Disable Auto-Switch Mode" : "자동 전환 모드 끄기")
+                        : (en ? "Enable Auto-Switch Mode" : "자동 전환 모드 켜기")
+                ) {
+                    coordinator.toggleAutoSwitch()
+                }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+
                 Button(en ? "Setup & Call Guide" : "설치·연결 안내 보기") {
                     showSetupGuide = true
                 }
@@ -132,6 +155,24 @@ struct MacTTSDesktopApp: App {
                     activeTab = (activeTab == .dial) ? .speak : .dial
                 }
                 .keyboardShortcut("d", modifiers: [.command])
+
+                Button(
+                    coordinator.captionStatus.isActive
+                        ? (en ? "Stop Live Caller Captions" : "상대방 실시간 자막 중지")
+                        : (en ? "Start Live Caller Captions" : "상대방 실시간 자막 시작")
+                ) {
+                    coordinator.toggleLiveCaptions()
+                }
+                .keyboardShortcut("l", modifiers: [.command])
+
+                Button(
+                    coordinator.dictationStatus.isActive
+                        ? (en ? "Stop Voice Dictation" : "마이크 말해서 입력 중지")
+                        : (en ? "Dictate via MacBook Mic" : "마이크로 말해서 텍스트 입력")
+                ) {
+                    coordinator.toggleMicDictation()
+                }
+                .keyboardShortcut("m", modifiers: [.command])
 
                 Button(en ? "Call Transcript Log" : "통화 내용 기록 보기·저장") {
                     activeTab = (activeTab == .transcript) ? .speak : .transcript

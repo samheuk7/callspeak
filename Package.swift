@@ -18,7 +18,9 @@ let package = Package(
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreAudio"),
-                .linkedFramework("AudioToolbox")
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("Speech"),
+                .linkedFramework("ScreenCaptureKit")
             ]
         ),
         .executableTarget(

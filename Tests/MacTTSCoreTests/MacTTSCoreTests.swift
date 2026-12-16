@@ -21,16 +21,169 @@ final class MacTTSCoreTests: XCTestCase {
 
     func testCallTranscriptFormattingIncludesEntriesAndFilename() {
         let entries = [
-            CallTranscriptEntry(text: "안녕하세요. 통화 테스트입니다.", outputMode: .callTTSOnly),
-            CallTranscriptEntry(text: "잠시만 기다려 주세요.", outputMode: .callTTSOnly)
+            CallTranscriptEntry(text: "안녕하세요. 통화 테스트입니다.", outputMode: .callTTSOnly, speaker: .me),
+            CallTranscriptEntry(text: "네, 잘 들립니다. 무엇을 도와드릴까요?", outputMode: .callTTSOnly, speaker: .remote),
+            CallTranscriptEntry(text: "잠시만 기다려 주세요.", outputMode: .callTTSOnly, speaker: .me)
         ]
         let formatted = CallTranscriptFormatter.formatPlainText(entries: entries)
         XCTAssertTrue(formatted.contains("CallSpeak 통화 발화 기록"))
-        XCTAssertTrue(formatted.contains("총 발화 수: 2건"))
+        XCTAssertTrue(formatted.contains("총 발화 수: 3건"))
+        XCTAssertTrue(formatted.contains("나 · 통화 전달 (TTS 전용)"))
+        XCTAssertTrue(formatted.contains("상대방 · 실시간 자막"))
         XCTAssertTrue(formatted.contains("안녕하세요. 통화 테스트입니다."))
+        XCTAssertTrue(formatted.contains("네, 잘 들립니다. 무엇을 도와드릴까요?"))
         XCTAssertTrue(formatted.contains("잠시만 기다려 주세요."))
         let filename = CallTranscriptFormatter.defaultFilename()
         XCTAssertTrue(filename.hasPrefix("CallSpeak_통화기록_") && filename.hasSuffix(".txt"))
+    }
+
+    func testLiveCaptionAccumulatorCleanAndDedup() {
+        XCTAssertEqual(LiveCaptionTextAccumulator.clean("  안녕   하세요 \n 반갑습니다  "), "안녕 하세요 반갑습니다")
+        XCTAssertTrue(LiveCaptionTextAccumulator.shouldCommit(candidate: "안녕하세요", lastCommitted: nil, elapsedSinceLastCommit: 10))
+        XCTAssertFalse(LiveCaptionTextAccumulator.shouldCommit(candidate: "   ", lastCommitted: nil, elapsedSinceLastCommit: 10))
+        XCTAssertFalse(LiveCaptionTextAccumulator.shouldCommit(candidate: "안녕하세요", lastCommitted: "안녕하세요", elapsedSinceLastCommit: 1.0))
+        XCTAssertTrue(LiveCaptionTextAccumulator.shouldCommit(candidate: "안녕하세요", lastCommitted: "안녕하세요", elapsedSinceLastCommit: 4.0))
+    }
+
+    func testMicDictationComposerJoinsBaseCommittedAndPartialCleanly() {
+        XCTAssertEqual(
+            MicDictationComposer.compose(base: "", committedSegments: [], livePartial: "안녕하세요"),
+            "안녕하세요"
+        )
+        XCTAssertEqual(
+            MicDictationComposer.compose(base: "기존 문장입니다.", committedSegments: ["첫 번째 말"], livePartial: "두 번째 말"),
+            "기존 문장입니다. 첫 번째 말 두 번째 말"
+        )
+        XCTAssertEqual(
+            MicDictationComposer.compose(base: "줄바꿈 뒤\n", committedSegments: [], livePartial: "바로 이어쓰기"),
+            "줄바꿈 뒤\n바로 이어쓰기"
+        )
+        XCTAssertEqual(
+            MicDictationComposer.compose(base: "그대로 유지", committedSegments: [], livePartial: "   "),
+            "그대로 유지"
+        )
+    }
+
+    func testIncomingAudioConvertsStereo48kToMono16kAndComputesRMS() {
+        let stereo48k = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: false)!
+        let frameCount: AVAudioFrameCount = 2400 // 50ms at 48kHz
+        guard let src = AVAudioPCMBuffer(pcmFormat: stereo48k, frameCapacity: frameCount) else {
+            XCTFail("Failed to allocate stereo buffer")
+            return
+        }
+        src.frameLength = frameCount
+        if let ch = src.floatChannelData {
+            for i in 0..<Int(frameCount) {
+                let sample = Float(sin(2.0 * Double.pi * 440.0 * Double(i) / 48_000.0)) * 0.4
+                ch[0][i] = sample
+                ch[1][i] = sample
+            }
+        }
+
+        let rms = IncomingAudioCapturer.computeRMSLevel(src)
+        XCTAssertGreaterThan(rms, 0.5)
+
+        var converter: AVAudioConverter?
+        var cachedFmt: AVAudioFormat?
+        guard let mono16k = IncomingAudioCapturer.convertToSpeechMono16k(
+            src,
+            cachedConverter: &converter,
+            cachedInputFormat: &cachedFmt
+        ) else {
+            XCTFail("Conversion to 16kHz mono failed")
+            return
+        }
+        XCTAssertEqual(mono16k.format.sampleRate, 16_000, accuracy: 0.1)
+        XCTAssertEqual(mono16k.format.channelCount, 1)
+        XCTAssertGreaterThan(mono16k.frameLength, 700)
+        XCTAssertGreaterThan(IncomingAudioCapturer.computeRMSLevel(mono16k), 0.3)
+    }
+
+    func testAppSettingsDecodesLegacyPayloadWithoutCaptionKeys() throws {
+        let legacyJSON = """
+        {
+          "rate": 0.5,
+          "ttsVolume": 0.9,
+          "micVolume": 0.85,
+          "outputMode": "callTTSOnly",
+          "enableMonitoring": true,
+          "voiceFilter": "koreanAndEnglish",
+          "showNoveltyVoices": false,
+          "textSize": "medium",
+          "appLanguage": "ko"
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyJSON)
+        XCTAssertEqual(decoded.outputMode, .callTTSOnly)
+        XCTAssertEqual(decoded.captionLanguage, .korean)
+        XCTAssertEqual(decoded.captionAudioSource, .systemAudio)
+        XCTAssertTrue(decoded.autoStartCaptionsOnDial)
+        XCTAssertTrue(decoded.autoSwitchEnabled)
+        XCTAssertFalse(decoded.hasCompletedInitialSetup)
+    }
+
+    func testCallProcessClassifierDetectsPhoneAndVoIPCallsWithoutFalsePositives() {
+        // 1. iPhone Continuity / FaceTime daemon with active output -> detected immediately
+        let avc = CallProcessClassifier.classify(
+            bundleID: "",
+            processName: "avconferenced",
+            pid: 500,
+            selfPID: 100,
+            isRunningInput: false,
+            isRunningOutput: true
+        )
+        XCTAssertEqual(avc?.appName, "iPhone / FaceTime")
+
+        // 2. KakaoTalk playing a notification sound (output only, no mic) -> NOT a call
+        let kakaoNotif = CallProcessClassifier.classify(
+            bundleID: "com.kakao.KakaoTalkMac",
+            processName: "KakaoTalk",
+            pid: 501,
+            selfPID: 100,
+            isRunningInput: false,
+            isRunningOutput: true
+        )
+        XCTAssertNil(kakaoNotif)
+
+        // 3. KakaoTalk voice call (mic active) -> detected!
+        let kakaoCall = CallProcessClassifier.classify(
+            bundleID: "com.kakao.KakaoTalkMac",
+            processName: "KakaoTalk",
+            pid: 501,
+            selfPID: 100,
+            isRunningInput: true,
+            isRunningOutput: true
+        )
+        XCTAssertEqual(kakaoCall?.appName, "KakaoTalk")
+
+        // 4. Zoom meeting -> detected!
+        let zoomCall = CallProcessClassifier.classify(
+            bundleID: "us.zoom.xos",
+            processName: "zoom.us",
+            pid: 502,
+            selfPID: 100,
+            isRunningInput: true,
+            isRunningOutput: true
+        )
+        XCTAssertEqual(zoomCall?.appName, "Zoom")
+
+        // 5. Self PID and unrelated apps (Music/Safari) -> ignored
+        XCTAssertNil(CallProcessClassifier.classify(
+            bundleID: "com.apple.FaceTime",
+            processName: "FaceTime",
+            pid: 100,
+            selfPID: 100,
+            isRunningInput: true,
+            isRunningOutput: true
+        ))
+        XCTAssertNil(CallProcessClassifier.classify(
+            bundleID: "com.apple.Music",
+            processName: "Music",
+            pid: 503,
+            selfPID: 100,
+            isRunningInput: false,
+            isRunningOutput: true
+        ))
     }
 
     func testLongKoreanAndEnglishTextSplitsSafely() {

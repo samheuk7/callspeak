@@ -95,6 +95,16 @@ struct MainView: View {
                 .accessibilityLabel(t("음성 및 오디오 장치 새로고침", "Refresh voices and audio devices"))
 
                 Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        activeTab = .settings
+                    }
+                } label: {
+                    Label(t("권한 세팅", "Setup"), systemImage: "checklist")
+                }
+                .help(t("설정 탭의 권한 및 초기 세팅으로 이동 (⌘⇧P)", "Open Permissions & Setup inside Settings (⌘⇧P)"))
+                .accessibilityLabel(t("권한 세팅으로 이동", "Open permissions setup in Settings"))
+
+                Button {
                     showSetupGuide = true
                 } label: {
                     Label(t("안내", "Guide"), systemImage: "questionmark.circle")
@@ -164,7 +174,37 @@ struct MainView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("현재 재생 상태: \(coordinator.status.label)")
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
+
+                // Smart Auto-Switch Pill (Idle Mic→Text ↔ Active Call Auto-Switch)
+                Button {
+                    if coordinator.autoSwitchState == .waitingForPermissions {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            activeTab = .settings
+                        }
+                    } else {
+                        coordinator.toggleAutoSwitch()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: autoSwitchIconName)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(autoSwitchColor)
+                        Text(coordinator.autoSwitchState.shortLabel(lang: lang))
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(autoSwitchColor.opacity(theme.isLight ? 0.12 : 0.20)))
+                    .overlay(Capsule().strokeBorder(autoSwitchColor.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help(t(
+                    "자동 전환 모드: 평상시 맥북에 말하면 자동 텍스트 생성, 전화 수신·발신 시 상대방 실시간 자막으로 자동 전환 (⌘⇧A)",
+                    "Auto-Switch: generates text when you speak into MacBook, and switches to live caller captions automatically when a call connects (⌘⇧A)"
+                ))
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) {
@@ -242,6 +282,24 @@ struct MainView: View {
         .help(helpText)
     }
 
+    private var autoSwitchIconName: String {
+        switch coordinator.autoSwitchState {
+        case .off: return "bolt.slash.fill"
+        case .idleDictation: return "mic.badge.plus"
+        case .inCall: return "phone.connection.fill"
+        case .waitingForPermissions: return "exclamationmark.shield.fill"
+        }
+    }
+
+    private var autoSwitchColor: Color {
+        switch coordinator.autoSwitchState {
+        case .off: return theme.textMuted
+        case .idleDictation: return Color(red: 0.36, green: 0.34, blue: 0.88)
+        case .inCall: return Color(red: 0.09, green: 0.62, blue: 0.34)
+        case .waitingForPermissions: return .orange
+        }
+    }
+
     private var compactConnectionLabel: String {
         switch coordinator.settings.outputMode {
         case .localPreview:
@@ -262,7 +320,9 @@ struct MainView: View {
     // MARK: - Tab 1: Speak Workspace
 
     private var leftWorkspaceColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
+            LiveCaptionCard(coordinator: coordinator)
+
             composerCard
 
             if !coordinator.quickPhrases.isEmpty {
@@ -334,7 +394,40 @@ struct MainView: View {
                 .overlay(Capsule().strokeBorder(theme.strongBorder, lineWidth: 1))
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                let isDictating = coordinator.dictationStatus.isActive
+                Button {
+                    coordinator.toggleMicDictation()
+                } label: {
+                    HStack(spacing: 4) {
+                        if coordinator.dictationStatus.isListening {
+                            LiveWaveformBars(
+                                level: coordinator.dictationLevel,
+                                active: true,
+                                tint: .white
+                            )
+                            .scaleEffect(0.72)
+                            .frame(width: 18, height: 13)
+                        } else {
+                            Image(systemName: isDictating ? "stop.fill" : "mic.fill")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        Text(isDictating ? t("입력 중지", "Stop") : t("말해서 입력", "Dictate"))
+                            .font(.system(size: 11.5, weight: .bold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        Capsule()
+                            .fill(isDictating ? Color(red: 0.88, green: 0.22, blue: 0.22) : Color(red: 0.36, green: 0.34, blue: 0.88))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(t("맥북 마이크에 말하면 실시간으로 텍스트가 입력됩니다 (⌘M)", "Speak into your MacBook microphone to generate text in real time (⌘M)"))
+                .accessibilityLabel(t("맥북 마이크로 말해서 텍스트 입력", "Voice dictation into text editor"))
+
                 composerActionButton(title: t("붙여 넣기", "Paste"), systemImage: "doc.on.clipboard", disabled: false) {
                     if let pasted = NSPasteboard.general.string(forType: .string) {
                         coordinator.inputText = pasted
@@ -343,20 +436,66 @@ struct MainView: View {
                 .accessibilityLabel(t("클립보드 텍스트 붙여 넣기", "Paste from clipboard"))
 
                 let inputEmpty = TextChunker.normalize(coordinator.inputText).isEmpty
-                composerActionButton(title: t("문장 저장", "Save Phrase"), systemImage: "star.fill", disabled: inputEmpty) {
+                composerActionButton(title: t("저장", "Save"), systemImage: "star.fill", disabled: inputEmpty) {
                     draftPhraseText = coordinator.inputText
                     showAddPhraseSheet = true
                 }
                 .disabled(inputEmpty)
                 .accessibilityLabel(t("현재 문장을 자주 쓰는 문장으로 저장", "Save as quick phrase"))
 
-                Spacer()
+                Spacer(minLength: 2)
 
                 composerActionButton(title: t("지우기", "Clear"), systemImage: "xmark", disabled: coordinator.inputText.isEmpty) {
-                    coordinator.inputText = ""
+                    coordinator.clearInputText()
                 }
                 .disabled(coordinator.inputText.isEmpty)
                 .accessibilityLabel(t("입력 텍스트 모두 지우기", "Clear text"))
+            }
+
+            if case .permissionRequired(let msg) = coordinator.dictationStatus {
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                    Text(msg)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button(t("권한 세팅", "Setup")) {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            activeTab = .settings
+                        }
+                    }
+                    .controlSize(.mini)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color.orange.opacity(theme.isLight ? 0.12 : 0.18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.orange.opacity(0.42), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else if case .error(let msg) = coordinator.dictationStatus {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(theme.dangerText)
+                    Text(msg)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(theme.isLight ? 0.10 : 0.18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.red.opacity(0.38), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             ZStack(alignment: .topLeading) {
@@ -374,23 +513,29 @@ struct MainView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .strokeBorder(
-                                isEditorFocused ? theme.accentBlue : theme.strongBorder,
-                                lineWidth: isEditorFocused ? 2 : 1
+                                coordinator.dictationStatus.isActive
+                                    ? Color(red: 0.88, green: 0.22, blue: 0.22)
+                                    : (isEditorFocused ? theme.accentBlue : theme.strongBorder),
+                                lineWidth: (coordinator.dictationStatus.isActive || isEditorFocused) ? 2 : 1
                             )
                     )
                     .accessibilityLabel("음성으로 읽을 한국어 또는 영어 문장 입력 영역")
 
                 if coordinator.inputText.isEmpty {
-                    Text(t("한국어 또는 영어 문장을 입력하세요.\n(입력 문장은 저장·전송되지 않습니다)", "Type or paste Korean or English text here.\n(Typed text is never stored or uploaded.)"))
-                        .font(.system(size: max(13.5, editorSize - 1.5), weight: .medium))
-                        .lineSpacing(3.5)
-                        .foregroundStyle(theme.textMuted)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 12)
-                        .allowsHitTesting(false)
+                    Text(
+                        coordinator.dictationStatus.isActive
+                            ? t("맥북에 말씀하시면 실시간으로 텍스트가 입력됩니다…", "Speak into your MacBook to generate text in real time…")
+                            : t("한국어 또는 영어 문장을 입력하거나 '말해서 입력(⌘M)'을 누르세요.\n(입력 문장은 저장·전송되지 않습니다)", "Type, paste, or click 'Dictate (⌘M)' to speak into your MacBook.\n(Typed text is never stored or uploaded.)")
+                    )
+                    .font(.system(size: max(13.5, editorSize - 1.5), weight: .medium))
+                    .lineSpacing(3.5)
+                    .foregroundStyle(coordinator.dictationStatus.isActive ? Color(red: 0.84, green: 0.22, blue: 0.22) : theme.textMuted)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 12)
+                    .allowsHitTesting(false)
                 }
             }
-            .frame(minHeight: 160, maxHeight: .infinity)
+            .frame(minHeight: 112, maxHeight: .infinity)
         }
         .padding(12)
         .background(
@@ -693,6 +838,16 @@ struct MainView: View {
     private var settingsTabContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                PermissionSetupCard(
+                    coordinator: coordinator,
+                    onOpenFullGuide: { showSetupGuide = true },
+                    onCompleteAndGoSpeak: {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            activeTab = .speak
+                        }
+                    }
+                )
+                LiveCaptionSettingsCard(coordinator: coordinator)
                 displaySettingsCard
                 voiceSettingsCard
                 AudioRoutingPanel(coordinator: coordinator, showSetupGuide: $showSetupGuide)

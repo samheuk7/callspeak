@@ -191,6 +191,15 @@ struct QuickDialView: View {
                         .controlSize(.small)
                     }
 
+                    Toggle(
+                        t("발신 시 '상대방 실시간 자막' 자동 시작", "Auto-start live caller captions on dial"),
+                        isOn: $coordinator.settings.autoStartCaptionsOnDial
+                    )
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+
                     HStack(spacing: 7) {
                         Image(systemName: "info.circle.fill")
                             .font(.system(size: 12))
@@ -263,6 +272,9 @@ struct QuickDialView: View {
         }
 
         if NSWorkspace.shared.open(url) {
+            if coordinator.settings.autoStartCaptionsOnDial && !coordinator.captionStatus.isActive {
+                coordinator.startLiveCaptions()
+            }
             onCallPlaced()
         } else {
             errorMessage = t(

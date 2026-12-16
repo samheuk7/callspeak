@@ -1,10 +1,11 @@
-# CallSpeak — 청각장애인을 위한 범용 통화 지원 오픈소스 음성 읽기 앱 (macOS · Windows · Linux)
+# CallSpeak — 청각장애인을 위한 양방향 통화 지원 오픈소스 음성·자막 앱 (macOS · Windows · Linux)
+
+> **[🇰🇷 한국어 (Korean)](README.md)** · **[🇺🇸 English Guide](README.en.md)**
 
 > **개발 취지**  
-> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑만으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록 지원하기 위해** **김태범(TaeBeom Kim)** 이 개발을 시작한 공개 소스 접근성 프로젝트입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 확장하여 지원합니다. *(사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*  
-> *CallSpeak is an offline, source-available accessibility TTS project started by TaeBeom Kim to help deaf and hard-of-hearing people communicate smoothly on phone and video calls—originally created with first-class **Intel Mac (`x86_64`)** support, and now expanded across Apple Silicon macOS, Windows, and Linux. (Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
+> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑과 실시간 자막으로 자연스럽게 소통할 수 있도록 돕기 위해, **Intel Mac(`x86_64`) 환경에서도 가볍고 안정적으로 동작하도록** **김태범(TaeBeom Kim)** 이 개발을 시작한 공개 소스 접근성 프로젝트입니다. 현재는 Intel Mac뿐만 아니라 Apple Silicon Mac, Windows, Linux까지 범용으로 지원합니다. *(사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*
 
-**macOS, Windows, Linux**에서 사용자가 입력하거나 붙여 넣은 한국어·영어 문장을 OS 기본 오프라인 음성 합성으로 자연스럽게 읽고, **내 스피커 미리 듣기** 또는 **가상 마이크를 통한 통화 앱 음성 전달**을 지원하는 Apple UI 스타일 데스크톱 앱입니다.
+**macOS, Windows, Linux**에서 한국어·영어 문장을 OS 기본 오프라인 음성 합성(TTS)으로 자연스럽게 읽어 가상 마이크로 통화 상대방에게 전달하고, macOS에서는 **상대방 통화 음성의 실시간 텍스트 자막(STT)**, **맥북 마이크로 말해서 실시간 텍스트 입력**, 그리고 **전화 수신·발신 자동 감지 및 모드 전환**까지 한 창에서 통합 지원합니다.
 
 - **개발자**: 김태범 (TaeBeom Kim)
 - **GitHub**: https://github.com/samheuk7/callspeak
@@ -12,21 +13,36 @@
 
 ---
 
-## 1. 핵심 기능 및 디자인
+## 1. 핵심 기능
 
-- **Apple UI 스타일의 깔끔한 단일 창 + 펼치기 설정 패널**:
-  - 기본 실행 시 문장 입력과 재생에 집중할 수 있는 콤팩트한 단일 창으로 열립니다.
-  - 상단 **설정** 버튼(또는 `Command + ,` / `Ctrl + ,`)을 누를 때만 음성·오디오 라우팅·자주 쓰는 문장 설정 패널이 옆으로 부드럽게 펼쳐집니다.
-- **완전 로컬 오프라인 처리 & 개인정보 보호**:
-  - 유료 API나 외부 AI 서버 전송 없이 각 OS의 로컬 음성 합성 엔진만 사용합니다.
-  - 입력창에 적은 문장은 디스크나 로그에 기록하지 않으며, 사용자가 명시적으로 저장한 **자주 쓰는 문장**만 로컬에 보관합니다.
+### 🎙️ 양방향 실시간 음성·자막 (macOS 네이티브)
+- **상대방 통화 소리 실시간 자막 (`⌘L`)**:
+  - macOS Core Audio Process Tap(macOS 14.2+) / ScreenCaptureKit(macOS 13+)을 이용해 **FaceTime · iPhone 연동 전화(`avconferenced`) · Zoom · Teams · Discord · 카카오톡** 등의 상대방 목소리를 실시간 한국어·영어 텍스트 자막으로 표시합니다.
+  - CallSpeak 자체의 TTS 출력은 PID 기준으로 자동 제외되므로 내 TTS 음성이 상대방 자막으로 중복 인식되지 않습니다.
+  - 긴 통화에서도 45초 주기 자동 세션 갱신과 발화 멈춤 감지로 끊김 없이 연속 인식됩니다.
+- **맥북에 말해서 실시간 텍스트 생성 (`⌘M`)**:
+  - 입력창 상단의 **말해서 입력(`⌘M`)** 버튼을 누르거나 자동 전환 모드에서 맥북에 말하면 **읽을 문장** 입력창에 실시간으로 텍스트가 생성됩니다.
+  - `통화로 읽기(⌘↩)` 실행 시 자동으로 마이크 입력이 일시 중지되어 TTS 소리가 되먹임되지 않습니다.
+- **스마트 자동 전환 모드 (`⌘⇧A`, 기본 켜짐)**:
+  - **평상시(통화 중이 아닐 때)**: 맥북에 말하면 자동으로 텍스트가 생성됩니다.
+  - **전화를 받거나 걸었을 때(통화 자동 감지)**: Core Audio 프로세스 감지기가 iPhone 연동 전화·FaceTime·Zoom·카카오톡 통화를 자동 감지해 **통화 전달(TTS 전용) 모드**와 **상대방 실시간 자막**으로 즉시 전환합니다.
+  - **통화 종료 시**: 상대방 자막을 자동 정리하고(전체 대화는 `기록` 탭에 보관) 평상시 모드로 자동 복귀합니다.
+- **설정 탭 내장 초기 권한 세팅 (`⌘⇧P`)**:
+  - 앱 최초 실행 시 또는 필수 권한이 미설정된 경우 **설정** 탭 상단의 **초기 권한 및 통화 세팅** 카드가 바로 표시됩니다.
+  - ① 음성 인식 권한, ② 시스템 오디오 녹음 권한, ③ 마이크 권한, ④ `BlackHole 2ch` 및 macOS 사운드 입력을 한 화면에서 버튼 클릭만으로 순서대로 허용·확인할 수 있습니다.
+
+### 🔊 TTS 통화 전달 & 양방향 통화 기록
 - **출력 모드 3종**:
   1. **내 스피커로 미리 듣기**: 내 스피커·헤드폰으로만 재생(통화로 전달되지 않음)
-  2. **통화 전달 (TTS 전용)**: 실제 마이크를 제외하고 TTS 음성만 가상 마이크로 전송
-  3. **통화 전달 (마이크 + TTS 혼합)**: 실제 물리 마이크와 TTS를 혼합해 통화로 전송(모니터링 시에는 TTS만 스피커로 출력해 자기 목소리 에코 방지)
-- **안전 보호 기능**:
-  - 세대 토큰으로 중복 발화 방지, 긴 문장 자동 구간 분할, 대기열 및 전체 취소
-  - 오디오 루프/하울링 방지 가드 및 앱 종료 시 즉시 오디오 엔진 정리
+  2. **통화 전달 (TTS 전용)**: 실제 마이크를 차단하고 TTS 음성만 가상 마이크로 전송
+  3. **통화 전달 (마이크 + TTS 혼합)**: 실제 물리 마이크와 TTS를 혼합해 통화로 전송(모니터링 시에는 TTS만 스피커로 출력해 에코 방지)
+- **양방향 통화 기록 & `.txt` 저장 (`⌘S`)**:
+  - 내가 TTS로 보낸 문장(**`나`**)과 실시간 자막으로 인식된 상대방 발화(**`상대방`**)가 시간순으로 기록되며, 통화 후 버튼 한 번으로 `.txt` 파일 저장 또는 클립보드 복사가 가능합니다.
+  - 입력창의 텍스트와 통화 기록은 사용자가 명시적으로 저장하기 전까지 디스크에 자동 기록되지 않습니다.
+- **iPhone 연동 바로 전화 걸기 (`⌘D`)**:
+  - 앱 내 키패드로 번호를 입력해 macOS Continuity(`tel://`)로 바로 전화를 걸며, 발신 시 자동으로 통화 모드 및 상대방 실시간 자막을 시작할 수 있습니다.
+- **Apple UI 스타일의 단일 통합 창 (`390×640`)**:
+  - **말하기 · 기록 · 설정** 탭 전환, 4단계 글씨 크기(`⌘+`/`⌘-`/`⌘0`), 한국어/English 실시간 전환, 자주 쓰는 문장 단축키(`⌘1`~`⌘9`), 오디오 루프/하울링 방지 가드를 제공합니다.
 
 ---
 
@@ -51,7 +67,7 @@ cd callspeak
 ./scripts/install-linux.sh
 ```
 - `espeak-ng`, `PortAudio`, 앱 실행 환경 및 데스크톱 바로가기를 한 번에 설치합니다.
-- Linux에서는 **CallSpeak** 실행 시 PipeWire/PulseAudio가 **`CallSpeak Virtual Mic`** 가상 마이크를 자동 생성하므로 별도의 서드파티 드라이버를 설치할 필요가 없습니다.
+- Linux에서는 **CallSpeak** 실행 시 PipeWire/PulseAudio가 **`CallSpeak Virtual Mic`** 가상 마이크를 자동 생성하므로 별도의 서드파티 드라이버가 필요 없습니다.
 
 ### Windows (PowerShell 통합 설치기 — 앱 + VB-Cable 한 번에 설치)
 PowerShell에서 실행:
@@ -63,7 +79,18 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 ---
 
-## 3. 통화 앱별 연결 방법
+## 3. 처음 실행 시 권한 세팅 (macOS · 최초 1회)
+
+앱을 처음 열면 **설정** 탭의 **초기 권한 및 통화 세팅** 카드가 자동으로 표시됩니다. 위에서부터 순서대로 눌러 허용해 주세요:
+
+1. **음성 인식 권한 (필수)**: **권한 요청** 클릭 → `허용` *(상대방 자막 및 맥북 음성→텍스트 생성)*
+2. **시스템 오디오 녹음 (필수)**: **권한 요청** 클릭 → 시스템 설정 → 개인정보 보호 및 보안 → **화면 및 시스템 오디오 녹음**에서 `CallSpeak` 허용 *(허용 후 macOS가 요청하면 앱 1회 재실행)*
+3. **마이크 권한 (권장)**: **권한 요청** 클릭 → `허용` *(맥북에 말해서 텍스트 자동 생성 및 마이크 혼합 모드)*
+4. **통화 가상 마이크 (`BlackHole 2ch`)**: **사운드 설정** → 입력 장치를 **`BlackHole 2ch`**로 선택 *(출력은 내 스피커/헤드폰 유지)*
+
+---
+
+## 4. 통화 앱별 연결 방법
 
 | OS | 가상 마이크 이름 (통화 앱에서 선택할 마이크) | 주의 사항 |
 | --- | --- | --- |
@@ -77,31 +104,40 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 ---
 
-## 4. 키보드 단축키
+## 5. 키보드 단축키
 
 | macOS | Windows / Linux | 동작 |
 | --- | --- | --- |
 | `Command + Return` | `Ctrl + Return` | 읽기 시작 (선택 모드) |
 | `Command + Option + Return` | `Ctrl + Alt + Return` | 내 스피커로 미리 듣기 |
 | `Command + Shift + Return` | `Ctrl + Shift + Return` | 재생 대기열에 추가 |
+| `Command + L` | — | 상대방 실시간 자막 시작 / 중지 |
+| `Command + M` | — | 맥북 마이크로 말해서 텍스트 입력 시작 / 중지 |
+| `Command + Shift + A` | — | 스마트 자동 전환 모드 켜기 / 끄기 |
+| `Command + Shift + P` | — | 설정 탭 초기 권한 세팅으로 이동 |
 | `Command + P` | `Ctrl + P` | 일시 정지 / 이어 읽기 |
 | `Command + .` | `Ctrl + .` | 즉시 정지 |
 | `Command + Shift + .` | — | 대기열 전체 취소 및 정지 |
-| `Command + ,` | `Ctrl + ,` | 설정 패널 펼치기 / 접기 |
+| `Command + ,` | `Ctrl + ,` | 설정 탭 열기 / 돌아가기 |
 | `Command + D` | `Ctrl + D` | 전화번호 입력 후 바로 전화 걸기 (iPhone 연동 / `tel://`) |
-| `Command + S` | `Ctrl + S` | 통화 종료 후 발화 내용 텍스트(`.txt`) 파일로 저장 |
+| `Command + S` | `Ctrl + S` | 양방향 통화 기록 보기 및 `.txt` 파일 저장 |
 | `Command + +` / `-` / `0` | — | 입력창 글씨 크기 키우기 / 줄이기 / 기본값 |
 | `Command + R` | `Ctrl + R` | 음성 및 오디오 장치 새로고침 |
 | `Command + 1` ~ `9` | — | 저장된 자주 쓰는 문장 1~9번 즉시 읽기 |
 
 ---
 
-## 5. 프로젝트 구조 및 자동 테스트
+## 6. 프로젝트 구조 및 자동 테스트
 
 ```text
 callspeak/
 ├── Package.swift                 # macOS 네이티브 SwiftUI 앱 (Sources/MacTTSCore, Sources/MacTTSApp)
-├── Tests/MacTTSCoreTests/        # macOS CoreAudio/AVSpeechSynthesizer 통합 테스트
+├── README.md                     # 한국어 안내문
+├── README.en.md                  # 영문 안내문 (English Guide)
+├── Sources/
+│   ├── MacTTSCore/               # TTS 엔진, CoreAudio 라우터, 실시간 자막(STT), 마이크 받아쓰기, 통화 자동 감지기
+│   └── MacTTSApp/                # SwiftUI 단일 통합 창 UI (실시간 자막, 받아쓰기, 내장 권한 세팅, 다이얼, 기록)
+├── Tests/MacTTSCoreTests/        # macOS CoreAudio / TTS / STT / 통화 감지 단위·통합 테스트
 ├── desktop/                      # Windows · Linux · macOS 크로스플랫폼 Apple-UI 데스크톱 앱 (PySide6)
 │   ├── callspeak/                # 오디오 라우터, OS별 오프라인 TTS, PipeWire 가상 마이크, UI
 │   └── tests/                    # 크로스플랫폼 핵심 모듈 단위 테스트
