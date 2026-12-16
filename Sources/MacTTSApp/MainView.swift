@@ -81,6 +81,9 @@ struct MainView: View {
             if hostWindow !== window {
                 hostWindow = window
             }
+            AppWindowController.shared.attach(window: window) { [weak coordinator] in
+                coordinator?.settings.keepRunningInBackground ?? true
+            }
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
                 let targetW: CGFloat = 348

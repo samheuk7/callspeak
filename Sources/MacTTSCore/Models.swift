@@ -698,6 +698,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hasVerifiedSystemAudioPermission: Bool
     /// Section keys that the user has collapsed across Speak / Settings / Transcript tabs.
     public var collapsedSections: Set<String>
+    /// When true, closing the window hides CallSpeak to the menu bar so background call detection stays active.
+    public var keepRunningInBackground: Bool
+    /// When true, automatically brings CallSpeak to the front whenever an incoming/active phone call is detected.
+    public var autoPopupWindowOnCall: Bool
 
     public init(
         selectedVoiceIdentifier: String? = nil,
@@ -720,7 +724,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoSwitchEnabled: Bool = true,
         hasCompletedInitialSetup: Bool = false,
         hasVerifiedSystemAudioPermission: Bool = false,
-        collapsedSections: Set<String> = []
+        collapsedSections: Set<String> = [],
+        keepRunningInBackground: Bool = true,
+        autoPopupWindowOnCall: Bool = true
     ) {
         self.selectedVoiceIdentifier = selectedVoiceIdentifier
         self.rate = rate
@@ -743,6 +749,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.hasCompletedInitialSetup = hasCompletedInitialSetup
         self.hasVerifiedSystemAudioPermission = hasVerifiedSystemAudioPermission
         self.collapsedSections = collapsedSections
+        self.keepRunningInBackground = keepRunningInBackground
+        self.autoPopupWindowOnCall = autoPopupWindowOnCall
     }
 
     public init(from decoder: Decoder) throws {
@@ -768,5 +776,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hasCompletedInitialSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedInitialSetup) ?? false
         hasVerifiedSystemAudioPermission = try c.decodeIfPresent(Bool.self, forKey: .hasVerifiedSystemAudioPermission) ?? false
         collapsedSections = try c.decodeIfPresent(Set<String>.self, forKey: .collapsedSections) ?? []
+        keepRunningInBackground = try c.decodeIfPresent(Bool.self, forKey: .keepRunningInBackground) ?? true
+        autoPopupWindowOnCall = try c.decodeIfPresent(Bool.self, forKey: .autoPopupWindowOnCall) ?? true
     }
 }

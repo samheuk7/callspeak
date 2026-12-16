@@ -36,9 +36,12 @@ public final class TTSCoordinator: ObservableObject {
     @Published public private(set) var dictationStatus: MicDictationStatus = .idle
     @Published public private(set) var dictationLevel: Float = 0
 
-    // MARK: - Smart Auto-Switch (Idle MacBook Mic→Text ↔ Active Call Live Captions)
+    // MARK: - Smart Auto-Switch (Idle Standby ↔ Active Call Live Captions)
     @Published public private(set) var detectedActiveCall: DetectedCallInfo?
     @Published public private(set) var autoSwitchState: AutoSwitchState = .off
+
+    /// Invoked on MainActor when an incoming/active phone call is newly detected and `autoPopupWindowOnCall` is ON.
+    public var onIncomingCallPopupRequested: ((DetectedCallInfo) -> Void)?
 
     // MARK: - Voices
     @Published public private(set) var allInstalledVoices: [VoiceInfo] = []
@@ -624,6 +627,7 @@ public final class TTSCoordinator: ObservableObject {
     }
 
     internal func handleActiveCallDetected(_ call: DetectedCallInfo?) {
+        let wasInCall = (detectedActiveCall != nil)
         guard detectedActiveCall != call else { return }
         if let newCall = call {
             // Automatically separate each phone call onto its own 1-page session record.
@@ -639,6 +643,10 @@ public final class TTSCoordinator: ObservableObject {
         }
         detectedActiveCall = call
         evaluateAutoSwitchState()
+
+        if !wasInCall, let newCall = call, settings.autoPopupWindowOnCall {
+            onIncomingCallPopupRequested?(newCall)
+        }
     }
 
     private func scheduleAutoDictationResumeIfNeeded() {

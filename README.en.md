@@ -22,6 +22,9 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
   - Supports unlimited call duration with automatic speech-pause segmentation and proactive 45-second recognition session rotation.
 - **On-Demand MacBook Voice-to-Text Dictation (`⌘M`)**:
   - Never records your microphone in the background when idle. Mic dictation starts **only when you explicitly click Dictate (`⌘M`)** and stops immediately when you click Stop or speak TTS (`⌘↩`).
+- **Background Menu Bar Standby & Auto Window Pop-Up on Incoming Calls**:
+  - Closing the window hides CallSpeak to the macOS **menu bar** (zero idle mic recording) instead of quitting, so it keeps watching for incoming calls cleanly (`⌘Q` or Menu Bar → Quit to exit completely).
+  - The moment a phone call arrives or connects, CallSpeak **automatically pops its window to the front** and activates **Call Output (TTS Only) + Live Caller Captions**.
 - **Auto Call-Switch Mode (`⌘⇧A`, enabled by default)**:
   - **When idle (no active call)**: Stays silent with zero background recording.
   - **When receiving or placing a call**: Core Audio process monitoring detects active calls (iPhone Continuity, FaceTime, Zoom, Teams, Discord, KakaoTalk, Slack, etc.) and automatically switches to **Call Output (TTS Only)** + **Live Caller Captions**.

@@ -170,6 +170,8 @@ final class MacTTSCoreTests: XCTestCase {
         XCTAssertEqual(decoded.captionAudioSource, .systemAudio)
         XCTAssertTrue(decoded.autoStartCaptionsOnDial)
         XCTAssertTrue(decoded.autoSwitchEnabled)
+        XCTAssertTrue(decoded.keepRunningInBackground)
+        XCTAssertTrue(decoded.autoPopupWindowOnCall)
         XCTAssertFalse(decoded.hasCompletedInitialSetup)
     }
 

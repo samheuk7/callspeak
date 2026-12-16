@@ -419,6 +419,26 @@ struct LiveCaptionSettingsCard: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
 
+                Divider()
+
+                Toggle(
+                    t("창 닫아도 백그라운드(메뉴바)에서 계속 대기", "Keep running in menu bar when window closes"),
+                    isOn: $coordinator.settings.keepRunningInBackground
+                )
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(theme.textPrimary)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+
+                Toggle(
+                    t("전화 오면 CallSpeak 창 자동으로 맨 앞에 띄우기", "Auto pop up window on incoming call"),
+                    isOn: $coordinator.settings.autoPopupWindowOnCall
+                )
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(theme.textPrimary)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+
                 // Live incoming audio meter
                 HStack(spacing: 8) {
                     Text(t("상대방 신호", "Caller Level"))

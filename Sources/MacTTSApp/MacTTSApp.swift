@@ -11,15 +11,76 @@ enum AppTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Manages the main NSWindow lifecycle for background menu-bar operation
+/// (hide-on-close, Dock reopen, and automatic front pop-up when a phone call arrives).
+@MainActor
+final class AppWindowController: NSObject, NSWindowDelegate {
+    static let shared = AppWindowController()
+
+    private weak var mainWindow: NSWindow?
+    private var shouldHideOnClose: () -> Bool = { true }
+    var isAppTerminating = false
+
+    func attach(window: NSWindow, shouldHideOnClose: @escaping () -> Bool) {
+        self.shouldHideOnClose = shouldHideOnClose
+        if mainWindow !== window {
+            mainWindow = window
+            window.delegate = self
+            window.isReleasedWhenClosed = false
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if !isAppTerminating && shouldHideOnClose() {
+            sender.orderOut(nil)
+            return false
+        }
+        return true
+    }
+
+    func bringMainWindowToFront(elevateBriefly: Bool = false) {
+        NSApp.unhide(nil)
+        if let window = mainWindow ?? NSApp.windows.first(where: { $0.canBecomeMain }) {
+            window.collectionBehavior.insert(.moveToActiveSpace)
+            if window.isMiniaturized {
+                window.deminiaturize(nil)
+            }
+            if elevateBriefly {
+                window.level = .floating
+            }
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            if elevateBriefly {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak window] in
+                    window?.level = .normal
+                }
+            }
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+}
+
 final class AppTerminationDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
+    var keepRunningInBackground: (() -> Bool)?
 
     func applicationWillTerminate(_ notification: Notification) {
+        Task { @MainActor in
+            AppWindowController.shared.isAppTerminating = true
+        }
         onTerminate?()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        !(keepRunningInBackground?() ?? true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Task { @MainActor in
+            AppWindowController.shared.bringMainWindowToFront(elevateBriefly: false)
+        }
+        return true
     }
 }
 
@@ -42,6 +103,16 @@ struct MacTTSDesktopApp: App {
                 appDelegate.onTerminate = { [weak coordinator] in
                     Task { @MainActor in
                         coordinator?.shutdownForAppTermination()
+                    }
+                }
+                appDelegate.keepRunningInBackground = { [weak coordinator] in
+                    coordinator?.settings.keepRunningInBackground ?? true
+                }
+                coordinator.onIncomingCallPopupRequested = { [weak coordinator] _ in
+                    guard let coordinator else { return }
+                    if coordinator.settings.autoPopupWindowOnCall {
+                        activeTab = .speak
+                        AppWindowController.shared.bringMainWindowToFront(elevateBriefly: true)
                     }
                 }
                 if !didBootstrapOnLaunch {
@@ -194,6 +265,64 @@ struct MacTTSDesktopApp: App {
                     .disabled(phrase == nil)
                 }
             }
+        }
+
+        // Background Menu Bar Extra so CallSpeak keeps watching for incoming calls even when the window is closed
+        MenuBarExtra {
+            let en = (coordinator.settings.appLanguage == .english)
+            if let call = coordinator.detectedActiveCall {
+                Text(en ? "Active Call: \(call.appName)" : "통화 감지됨: \(call.appName)")
+            } else if coordinator.captionStatus.isActive {
+                Text(en ? "Live Caller Captions Active" : "상대방 실시간 자막 실행 중")
+            } else {
+                Text(en ? "CallSpeak · Standby in Background" : "CallSpeak · 백그라운드 통화 대기 중")
+            }
+
+            Divider()
+
+            Button(en ? "Open CallSpeak Window" : "CallSpeak 창 열기") {
+                AppWindowController.shared.bringMainWindowToFront(elevateBriefly: false)
+            }
+
+            Button(
+                coordinator.captionStatus.isActive
+                    ? (en ? "Stop Live Captions" : "상대방 실시간 자막 중지")
+                    : (en ? "Start Live Captions" : "상대방 실시간 자막 시작")
+            ) {
+                coordinator.toggleLiveCaptions()
+                if coordinator.captionStatus.isActive {
+                    activeTab = .speak
+                    AppWindowController.shared.bringMainWindowToFront(elevateBriefly: false)
+                }
+            }
+
+            Button(en ? "Dial via iPhone…" : "iPhone 연동 전화 걸기…") {
+                activeTab = .dial
+                AppWindowController.shared.bringMainWindowToFront(elevateBriefly: false)
+            }
+
+            Divider()
+
+            Toggle(
+                en ? "Keep Running in Background" : "창 닫아도 백그라운드 실행 유지",
+                isOn: $coordinator.settings.keepRunningInBackground
+            )
+
+            Toggle(
+                en ? "Auto Pop Up Window on Incoming Call" : "전화 오면 창 자동 띄우기",
+                isOn: $coordinator.settings.autoPopupWindowOnCall
+            )
+
+            Divider()
+
+            Button(en ? "Quit CallSpeak" : "CallSpeak 완전 종료") {
+                AppWindowController.shared.isAppTerminating = true
+                NSApp.terminate(nil)
+            }
+            .keyboardShortcut("q", modifiers: [.command])
+        } label: {
+            Image(systemName: (coordinator.captionStatus.isActive || coordinator.detectedActiveCall != nil) ? "waveform.circle.fill" : "captions.bubble.fill")
+                .accessibilityLabel("CallSpeak")
         }
     }
 }
