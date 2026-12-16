@@ -67,7 +67,7 @@ cd callspeak
 ```
 - `CallSpeak.app` 빌드 → `/Applications/CallSpeak.app` 설치 → `BlackHole 2ch` 설치 및 `coreaudiod` 재시작까지 한 번에 자동 완료됩니다.
 - 수동 빌드: `./scripts/build-app.sh`
-- 설치 패키지 생성 (`.dmg` + `.pkg`): `./scripts/package-macos.sh` → `dist/` 폴더에 생성됩니다.
+- 올인원 설치 패키지 생성 (`.dmg` + `.pkg`, **BlackHole 2ch 자동 설치 포함**): `./scripts/package-macos.sh` → `dist/` 폴더에 생성됩니다.
 
 ### Linux (PipeWire / PulseAudio 내장 가상 마이크 — 별도 드라이버 불필요)
 ```sh
@@ -75,7 +75,7 @@ cd callspeak
 ```
 - `espeak-ng`, `PortAudio`, 앱 실행 환경 및 데스크톱 바로가기를 한 번에 설치합니다.
 - Linux에서는 **CallSpeak** 실행 시 PipeWire/PulseAudio가 **`CallSpeak Virtual Mic`** 가상 마이크를 자동 생성하므로 별도의 서드파티 드라이버가 필요 없습니다.
-- 설치 패키지 생성 (`.deb` + `.tar.gz`): `./scripts/package-linux.sh` → `dist/` 폴더에 생성됩니다.
+- 설치 패키지 생성 (`.deb` 의존성 자동 설치 + 포터블 `.tar.gz` 1클릭 의존성 스크립트 포함): `./scripts/package-linux.sh` → `dist/` 폴더에 생성됩니다.
 
 ### Windows (PowerShell 통합 설치기 — 앱 + VB-Cable 한 번에 설치)
 PowerShell에서 실행:
@@ -84,7 +84,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
 - Python 환경, **CallSpeak** 앱, **VB-Cable** 가상 마이크 드라이버, 바탕화면/시작 메뉴 바로가기까지 한 번에 설치합니다.
-- 설치 패키지 생성 (`.exe` 설치 마법사 + 포터블 `.zip`): `.\scripts\package-windows.ps1` → `dist/` 폴더에 생성됩니다.
+- 올인원 설치 패키지 생성 (`.exe` 설치 마법사에 **VB-Cable 자동 설치 포함** + 포터블 `.zip`): `.\scripts\package-windows.ps1` → `dist/` 폴더에 생성됩니다.
 
 ---
 

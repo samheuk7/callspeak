@@ -66,7 +66,7 @@ cd callspeak
 ```
 - Builds `CallSpeak.app`, installs it into `/Applications/CallSpeak.app`, installs `BlackHole 2ch`, and restarts `coreaudiod`.
 - Manual build: `./scripts/build-app.sh`
-- Build installer packages (`.dmg` + `.pkg`): `./scripts/package-macos.sh` → outputs to `dist/`.
+- Build all-in-one installer packages (`.dmg` + `.pkg` with **automatic BlackHole 2ch installation**): `./scripts/package-macos.sh` → outputs to `dist/`.
 
 ### Linux (Built-in PipeWire / PulseAudio Virtual Mic — No Extra Driver Needed)
 ```sh
@@ -74,7 +74,7 @@ cd callspeak
 ```
 - Installs `espeak-ng`, `PortAudio`, the desktop runtime, and a launcher shortcut.
 - Automatically creates **`CallSpeak Virtual Mic`** via PipeWire/PulseAudio on launch.
-- Build installer packages (`.deb` + `.tar.gz`): `./scripts/package-linux.sh` → outputs to `dist/`.
+- Build all-in-one installer packages (`.deb` with auto dependencies + portable `.tar.gz` with 1-click dep script): `./scripts/package-linux.sh` → outputs to `dist/`.
 
 ### Windows (PowerShell Installer — App + VB-Cable)
 Run in PowerShell:
@@ -83,7 +83,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
 - Installs the Python environment, **CallSpeak**, the **VB-Cable** virtual microphone driver, and Desktop/Start Menu shortcuts.
-- Build installer packages (`.exe` setup wizard + portable `.zip`): `.\scripts\package-windows.ps1` → outputs to `dist/`.
+- Build all-in-one installer packages (`.exe` setup wizard with **automatic VB-Cable driver install** + portable `.zip`): `.\scripts\package-windows.ps1` → outputs to `dist/`.
 
 ---
 

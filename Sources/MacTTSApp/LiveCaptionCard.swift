@@ -171,7 +171,7 @@ struct LiveCaptionCard: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 5)
                     }
-                    .frame(minHeight: 82, maxHeight: .infinity)
+                    .frame(minHeight: 56, maxHeight: .infinity)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(theme.editorBg)

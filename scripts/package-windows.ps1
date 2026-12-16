@@ -1,11 +1,12 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    CallSpeak Windows Installer Packager (.exe Setup + Portable .zip)
+    CallSpeak Windows All-in-One Installer Packager (.exe Setup with Auto VB-Cable + Portable .zip)
     Developer: 김태범 (TaeBeom Kim)
 .DESCRIPTION
-    Builds a standalone PyInstaller Windows executable, packages a portable .zip,
-    and builds a native Windows Setup .exe installer via Inno Setup (if available).
+    Builds a standalone PyInstaller Windows executable, bundles an automatic VB-Cable helper,
+    packages a portable .zip, and builds a native Windows Setup .exe installer via Inno Setup
+    that automatically installs VB-Cable alongside CallSpeak in one wizard.
 #>
 param(
     [string]$Version = "1.0.0",
@@ -23,7 +24,7 @@ $SetupExePath = Join-Path $DistDir "$SetupBaseName.exe"
 $SumsPath = Join-Path $DistDir "SHA256SUMS-windows.txt"
 
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host " CallSpeak Windows Installer Packager" -ForegroundColor Cyan
+Write-Host " CallSpeak Windows All-in-One Packager" -ForegroundColor Cyan
 Write-Host " Version: $Version | Arch: x64" -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 
@@ -42,16 +43,67 @@ try {
         throw "CallSpeak.exe not found at $AppDir"
     }
 
+    # Bundle 1-click automatic VB-Cable installer helper script (used by Inno Setup & portable users)
+    $InstallVBCablePs1 = @'
+$ErrorActionPreference = "Continue"
+
+Write-Host "Checking VB-Cable virtual audio driver..."
+$existing = Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "VB-Audio|CABLE" }
+if ($existing) {
+    Write-Host "VB-Cable is already installed. Skipping."
+    exit 0
+}
+
+# 1) Try official winget package first
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    Write-Host "Installing VB-Cable via winget..."
+    winget install --id VB-Audio.VBCable -e --source winget --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "VB-Cable installed via winget."
+        exit 0
+    }
+}
+
+# 2) Fallback: download official VB-Cable Driver Pack and launch installer
+try {
+    $tmpZip = Join-Path $env:TEMP "VBCABLE_Driver_Pack.zip"
+    $tmpDir = Join-Path $env:TEMP "VBCABLE_Driver_Pack"
+    if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir }
+    Write-Host "Downloading official VB-Cable driver..."
+    Invoke-WebRequest -Uri "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip" -OutFile $tmpZip -UseBasicParsing -TimeoutSec 45
+    Expand-Archive -Path $tmpZip -DestinationPath $tmpDir -Force
+    $setupExe = Join-Path $tmpDir "VBCABLE_Setup_x64.exe"
+    if (-not (Test-Path $setupExe)) {
+        $setupExe = Get-ChildItem -Path $tmpDir -Filter "*Setup_x64.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+    }
+    if ($setupExe -and (Test-Path $setupExe)) {
+        Write-Host "Launching VB-Cable driver installer (UAC prompt may appear)..."
+        Start-Process -FilePath $setupExe -Verb RunAs -Wait
+    }
+} catch {
+    Write-Warning "VB-Cable auto-install skipped: $_"
+}
+exit 0
+'@
+    Set-Content -Path (Join-Path $AppDir "install-vbcable.ps1") -Value $InstallVBCablePs1 -Encoding UTF8
+
+    $InstallVBCableBat = @'
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-vbcable.ps1"
+pause
+'@
+    Set-Content -Path (Join-Path $AppDir "install-vbcable.bat") -Value $InstallVBCableBat -Encoding ASCII
+
     # Add concise README into bundle folder
     $ReadmeTxt = @"
 ============================================================
-CallSpeak Windows 설치 및 사용 안내 (Version $Version)
+CallSpeak Windows 올인원 설치 및 사용 안내 (Version $Version)
 ============================================================
 
-1. CallSpeak.exe 를 실행하세요.
-2. 통화 앱으로 TTS 음성을 전달하려면 VB-Cable 가상 오디오 드라이버가 필요합니다:
-   - 다운로드: https://vb-audio.com/Cable/
-   - 또는 PowerShell에서: winget install VB-Audio.VBCable
+1. 설치 마법사(CallSpeak-$Version-windows-x64-setup.exe)로 설치하면
+   CallSpeak 앱과 통화용 가상 마이크(VB-Cable)가 한 번에 자동 설치됩니다.
+2. 포터블(.zip) 사용 시 VB-Cable이 없다면 동봉된 'install-vbcable.bat'을
+   더블클릭하면 자동으로 설치됩니다.
 3. 통화 앱(Zoom/Discord/카카오톡/Teams 등) 오디오 설정에서:
    - 마이크: CABLE Output (VB-Audio Virtual Cable)
    - 스피커: 내 스피커 또는 헤드폰 유지
@@ -66,7 +118,7 @@ Sponsor: https://github.com/sponsors/samheuk7
     if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
     Compress-Archive -Path "$AppDir\*" -DestinationPath $ZipPath -Force
 
-    Write-Host "[3/4] Creating Windows Setup .exe via Inno Setup..." -ForegroundColor Yellow
+    Write-Host "[3/4] Creating All-in-One Windows Setup .exe via Inno Setup..." -ForegroundColor Yellow
     $isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
     $isccPath = if ($isccCmd) { $isccCmd.Source } else { $null }
     if (-not $isccPath) {
@@ -103,6 +155,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
+Name: "vbcable"; Description: "VB-Cable 가상 오디오 드라이버 자동 설치 / Auto-install VB-Cable Virtual Mic (Recommended)"; GroupDescription: "추가 구성 요소 / Components:"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
@@ -110,13 +163,14 @@ Source: "$AppDir\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs creat
 
 [Icons]
 Name: "{group}\CallSpeak"; Filename: "{app}\CallSpeak.exe"
+Name: "{group}\Install VB-Cable Driver"; Filename: "{app}\install-vbcable.bat"
 Name: "{group}\Uninstall CallSpeak"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\CallSpeak"; Filename: "{app}\CallSpeak.exe"; Tasks: desktopicon
 
 [Run]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-vbcable.ps1"""; StatusMsg: "VB-Cable 가상 오디오 드라이버 설치 확인 중..."; Tasks: vbcable; Flags: runhidden waituntilterminated
 Filename: "{app}\CallSpeak.exe"; Description: "{cm:LaunchProgram,CallSpeak}"; Flags: nowait postinstall skipifsilent
 "@
-        # Use UTF-8 with BOM so Inno Setup parses Korean comments/publisher cleanly
         $utf8Bom = New-Object System.Text.UTF8Encoding $true
         [System.IO.File]::WriteAllText($IssPath, $IssContent, $utf8Bom)
 
@@ -137,7 +191,7 @@ Filename: "{app}\CallSpeak.exe"; Description: "{cm:LaunchProgram,CallSpeak}"; Fl
 
     Write-Host ""
     Write-Host "==========================================" -ForegroundColor Green
-    Write-Host " SUCCESS: Windows Packages Ready!" -ForegroundColor Green
+    Write-Host " SUCCESS: Windows All-in-One Packages Ready!" -ForegroundColor Green
     Write-Host "==========================================" -ForegroundColor Green
     Get-ChildItem $DistDir -Include "CallSpeak-*-windows-*", "SHA256SUMS-windows.txt" -Recurse | Format-Table Name, Length
 } finally {

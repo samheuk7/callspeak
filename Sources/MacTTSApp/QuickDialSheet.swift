@@ -130,7 +130,7 @@ struct QuickDialView: View {
                                             .font(.system(size: 17, weight: .semibold, design: .rounded))
                                             .foregroundStyle(theme.textPrimary)
                                             .frame(maxWidth: .infinity)
-                                            .frame(height: 38)
+                                            .frame(height: 31)
                                             .background(
                                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                     .fill(theme.controlFill)

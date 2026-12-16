@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# CallSpeak Linux Installer Packager (.deb + Portable .tar.gz)
+# CallSpeak Linux All-in-One Installer Packager (.deb with auto dependencies + Portable .tar.gz with 1-click dep script)
 # Developer: 김태범 (TaeBeom Kim)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,7 +23,7 @@ TAR_PATH="$DIST_DIR/${APP_NAME}-${VERSION}-linux-${FILE_ARCH}.tar.gz"
 SUMS_PATH="$DIST_DIR/SHA256SUMS-linux.txt"
 
 echo "=========================================="
-echo " CallSpeak Linux Installer Packager"
+echo " CallSpeak Linux All-in-One Packager"
 echo " Version: ${VERSION} | Arch: ${FILE_ARCH} (${DEB_ARCH})"
 echo "=========================================="
 
@@ -46,27 +46,49 @@ fi
 mkdir -p "$DIST_DIR"
 rm -rf "$DEB_STAGE" "$DEB_PATH" "$TAR_PATH"
 
+# Include a 1-click dependency helper for portable .tar.gz users (Fedora / Arch / Ubuntu)
+cat > "$APP_DIR/install-deps.sh" << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "Installing CallSpeak runtime dependencies (espeak-ng, portaudio, pulseaudio/pipewire utils)..."
+if command -v apt-get >/dev/null 2>&1; then
+    sudo apt-get update -y
+    sudo apt-get install -y espeak-ng libportaudio2 pulseaudio-utils
+elif command -v dnf >/dev/null 2>&1; then
+    sudo dnf install -y espeak-ng portaudio pulseaudio-utils
+elif command -v pacman >/dev/null 2>&1; then
+    sudo pacman -Sy --noconfirm espeak-ng portaudio libpulse
+else
+    echo "Unsupported package manager. Please install: espeak-ng, portaudio, pulseaudio-utils."
+    exit 1
+fi
+echo "Done! You can now run ./CallSpeak"
+EOF
+chmod 0755 "$APP_DIR/install-deps.sh"
+
 cat > "$APP_DIR/README.txt" << EOF
 ============================================================
-CallSpeak Linux 설치 및 사용 안내 (Version ${VERSION})
+CallSpeak Linux 올인원 설치 및 사용 안내 (Version ${VERSION})
 ============================================================
 
-1. 실행: ./CallSpeak (또는 .deb 설치 후 앱 메뉴에서 CallSpeak 실행)
-2. 권장 시스템 패키지 (오프라인 TTS + 가상 마이크):
-   - Ubuntu/Debian: sudo apt install espeak-ng libportaudio2 pulseaudio-utils
-   - Fedora       : sudo dnf install espeak-ng portaudio pulseaudio-utils
-   - Arch Linux   : sudo pacman -S espeak-ng portaudio libpulse
-3. Linux에서는 실행 시 PipeWire/PulseAudio가 'CallSpeak Virtual Mic'을 자동 생성합니다.
+[Ubuntu / Debian 추천: 한 번에 자동 설치]
+  sudo apt install ./CallSpeak-${VERSION}-linux-${FILE_ARCH}.deb
+  -> CallSpeak + 오프라인 음성(espeak-ng) + PortAudio + 가상 마이크 도구가
+     한 번에 자동 설치됩니다!
+
+[Fedora / Arch 등 포터블(.tar.gz) 사용 시]
+1. ./install-deps.sh   (필수 오디오·음성 패키지 한 번에 설치)
+2. ./CallSpeak         (실행 시 'CallSpeak Virtual Mic' 자동 생성)
 
 GitHub : https://github.com/samheuk7/callspeak
 Sponsor: https://github.com/sponsors/samheuk7
 ============================================================
 EOF
 
-echo "[2/4] Creating portable .tar.gz archive..."
+echo "[2/4] Creating portable .tar.gz archive (with 1-click install-deps.sh)..."
 tar -C "$DIST_DIR" -czf "$TAR_PATH" "$APP_NAME"
 
-echo "[3/4] Creating Debian/Ubuntu .deb installer package..."
+echo "[3/4] Creating All-in-One Debian/Ubuntu .deb installer package..."
 if command -v dpkg-deb >/dev/null 2>&1; then
     mkdir -p \
         "$DEB_STAGE/DEBIAN" \
@@ -93,6 +115,16 @@ Categories=AudioVideo;Utility;Accessibility;
 StartupNotify=true
 EOF
 
+    cat > "$DEB_STAGE/DEBIAN/postinst" << 'EOF'
+#!/usr/bin/env bash
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+fi
+exit 0
+EOF
+    chmod 0755 "$DEB_STAGE/DEBIAN/postinst"
+
     cat > "$DEB_STAGE/DEBIAN/control" << EOF
 Package: ${PKG_NAME}
 Version: ${VERSION}
@@ -104,7 +136,7 @@ Depends: libportaudio2, espeak-ng, pulseaudio-utils
 Homepage: https://github.com/samheuk7/callspeak
 Description: CallSpeak accessibility TTS & virtual call microphone app
  Offline Korean/English text-to-speech app for phone and video calls
- with built-in PipeWire/PulseAudio virtual microphone support.
+ with automatic dependencies and built-in PipeWire/PulseAudio virtual mic.
 EOF
 
     dpkg-deb --build --root-owner-group "$DEB_STAGE" "$DEB_PATH"
@@ -124,7 +156,7 @@ echo "[4/4] Generating SHA-256 checksums..."
 
 echo ""
 echo "=========================================="
-echo " SUCCESS: Linux Packages Ready!"
+echo " SUCCESS: Linux All-in-One Packages Ready!"
 echo "=========================================="
 ls -lh "$TAR_PATH" ${DEB_PATH:+"$DEB_PATH"} "$SUMS_PATH" 2>/dev/null || ls -lh "$TAR_PATH" "$SUMS_PATH"
 cat "$SUMS_PATH"

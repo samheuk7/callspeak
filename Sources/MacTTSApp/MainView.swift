@@ -14,9 +14,9 @@ struct MainView: View {
     @State private var draftPhraseText = ""
     @State private var didEnsureComfortableWindowSize = false
     @State private var hostWindow: NSWindow?
-    @State private var measuredSettingsHeight: CGFloat = 620
-    @State private var measuredTranscriptHeight: CGFloat = 620
-    @State private var savedSpeakWindowHeight: CGFloat = 620
+    @State private var measuredSettingsHeight: CGFloat = 480
+    @State private var measuredTranscriptHeight: CGFloat = 480
+    @State private var savedSpeakWindowHeight: CGFloat = 480
     @FocusState private var isEditorFocused: Bool
 
     private var theme: AppTheme {
@@ -74,7 +74,7 @@ struct MainView: View {
             idealWidth: 348,
             maxWidth: .infinity,
             minHeight: 240,
-            idealHeight: 620,
+            idealHeight: 480,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
@@ -87,30 +87,25 @@ struct MainView: View {
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
                 let targetW: CGFloat = 348
-                let minH: CGFloat = 620
+                let targetH: CGFloat = 480
                 var frame = window.frame
                 var changed = false
                 if frame.size.width > 365 || frame.size.width < 320 {
                     frame.size.width = targetW
                     changed = true
                 }
-                if frame.size.height < minH {
-                    frame.origin.y -= (minH - frame.size.height)
-                    frame.size.height = minH
+                if frame.size.height > 510 || frame.size.height < 420 {
+                    frame.origin.y += (frame.size.height - targetH)
+                    frame.size.height = targetH
                     changed = true
                 }
                 if changed {
                     window.setFrame(frame, display: true, animate: false)
                 }
-                savedSpeakWindowHeight = max(minH, window.frame.size.height)
+                savedSpeakWindowHeight = targetH
             }
         })
         .onChange(of: activeTab) { newTab in
-            if newTab == .settings || newTab == .transcript {
-                if let win = hostWindow, win.frame.size.height >= 520 {
-                    savedSpeakWindowHeight = win.frame.size.height
-                }
-            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 applyAdaptiveWindowHeight(for: newTab, animated: true)
             }
@@ -619,12 +614,12 @@ struct MainView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .frame(minHeight: 82, maxHeight: .infinity)
+            .frame(minHeight: 56, maxHeight: .infinity)
             .clipped()
             }
         }
         .padding(.horizontal, 7)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(theme.cardBg)
@@ -1061,17 +1056,18 @@ struct MainView: View {
 
     private func applyAdaptiveWindowHeight(for tab: AppTab, animated: Bool) {
         guard let window = hostWindow else { return }
-        // Titlebar + statusHeaderBar chrome overhead (~104pt)
+        // Unified compact window baseline matching the minimized Settings tab footprint (~480pt)
         let chromeOverhead: CGFloat = 104
+        let compactBaseline: CGFloat = 480
         let targetHeight: CGFloat
 
         switch tab {
         case .settings:
-            targetHeight = min(660, max(260, measuredSettingsHeight + chromeOverhead))
+            targetHeight = min(compactBaseline, max(260, measuredSettingsHeight + chromeOverhead))
         case .transcript:
-            targetHeight = min(660, max(250, measuredTranscriptHeight + chromeOverhead))
+            targetHeight = min(compactBaseline, max(250, measuredTranscriptHeight + chromeOverhead))
         case .speak, .dial:
-            targetHeight = max(620, savedSpeakWindowHeight)
+            targetHeight = compactBaseline
         }
 
         let currentHeight = window.frame.size.height
