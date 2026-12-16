@@ -311,7 +311,7 @@ struct CallTranscriptView: View {
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -327,7 +327,6 @@ struct CallTranscriptView: View {
                     emitTotalHeight()
                 }
             })
-            Spacer(minLength: 0)
         } else {
             ScrollViewReader { proxy in
                 ScrollView {

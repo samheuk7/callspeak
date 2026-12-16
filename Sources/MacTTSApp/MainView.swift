@@ -1057,18 +1057,8 @@ struct MainView: View {
     private func applyAdaptiveWindowHeight(for tab: AppTab, animated: Bool) {
         guard let window = hostWindow else { return }
         // Unified compact window baseline matching the minimized Settings tab footprint (~480pt)
-        let chromeOverhead: CGFloat = 104
         let compactBaseline: CGFloat = 480
-        let targetHeight: CGFloat
-
-        switch tab {
-        case .settings:
-            targetHeight = min(compactBaseline, max(260, measuredSettingsHeight + chromeOverhead))
-        case .transcript:
-            targetHeight = min(compactBaseline, max(250, measuredTranscriptHeight + chromeOverhead))
-        case .speak, .dial:
-            targetHeight = compactBaseline
-        }
+        let targetHeight = compactBaseline
 
         let currentHeight = window.frame.size.height
         guard abs(currentHeight - targetHeight) > 8 else { return }
