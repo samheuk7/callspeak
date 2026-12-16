@@ -1,11 +1,20 @@
-name: CallSpeak Multi-OS Test & Optional Packaging
+name: CallSpeak Multi-OS Test & Release Packaging
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+
+permissions:
+  contents: write
 
 concurrency:
   group: callspeak-${{ github.ref }}
@@ -29,52 +38,116 @@ jobs:
       - name: Run cross-platform unit tests
         run: python -m unittest discover -s desktop/tests -v
 
-  package-desktop:
-    name: Build Standalone App (${{ matrix.os }})
-    if: github.event_name == 'workflow_dispatch'
+  package-windows:
+    name: Package Windows Installers (.exe / .zip)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: desktop-tests
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ windows-latest, ubuntu-latest ]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Linux audio and Qt runtime libraries
-        if: runner.os == 'Linux'
+      - name: Determine release version
+        id: ver
+        shell: pwsh
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libportaudio2 libegl1 libxkbcommon0 libxcb-cursor0
-      - name: Install dependencies and PyInstaller
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r desktop/requirements.txt pyinstaller
-      - name: Build CallSpeak standalone executable
-        run: |
-          pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop desktop/callspeak/__main__.py
-      - name: Upload Desktop Build Artifact
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $v = "${{ github.event.inputs.version }}"
+            if (-not $v) { $v = "1.0.0" }
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+      - name: Build Windows Setup .exe and Portable .zip
+        shell: pwsh
+        run: .\scripts\package-windows.ps1 -Version "${{ steps.ver.outputs.version }}"
+      - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CallSpeak-${{ runner.os }}
-          path: dist/CallSpeak
+          name: CallSpeak-Windows
+          path: |
+            dist/CallSpeak-*-windows-*.exe
+            dist/CallSpeak-*-windows-*.zip
+            dist/SHA256SUMS-windows.txt
 
-  macos-native:
-    name: macOS Native SwiftUI Build
-    if: github.event_name == 'workflow_dispatch'
+  package-linux:
+    name: Package Linux Installers (.deb / .tar.gz)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: desktop-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Determine release version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Linux audio, Qt, and packaging libraries
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y libportaudio2 libegl1 libxkbcommon0 libxcb-cursor0 dpkg
+      - name: Build Linux .deb and .tar.gz
+        run: VERSION="${{ steps.ver.outputs.version }}" ./scripts/package-linux.sh
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallSpeak-Linux
+          path: |
+            dist/CallSpeak-*-linux-*.deb
+            dist/CallSpeak-*-linux-*.tar.gz
+            dist/SHA256SUMS-linux.txt
+
+  package-macos:
+    name: Package macOS Installers (.dmg / .pkg)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Determine release version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build CallSpeak.app & macOS Installers (.dmg / .pkg)
-        run: ./scripts/package-macos.sh
-      - name: Upload macOS App & Installer Artifacts
+        run: VERSION="${{ steps.ver.outputs.version }}" ./scripts/package-macos.sh
+      - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CallSpeak-macOS
           path: |
-            build/CallSpeak.app
-            dist/*.dmg
-            dist/*.pkg
-            dist/SHA256SUMS.txt
+            dist/CallSpeak-*-macos-*.dmg
+            dist/CallSpeak-*-macos-*.pkg
+            dist/SHA256SUMS-macos-*.txt
+
+  publish-release:
+    name: Attach Multi-OS Installers to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ package-windows, package-linux, package-macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Upload all OS installer packages to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "CallSpeak ${TAG}" \
+              --notes "CallSpeak ${TAG} — macOS (.dmg / .pkg), Windows (.exe / .zip), Linux (.deb / .tar.gz) multi-OS installer packages."
+          fi
+          gh release upload "$TAG" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber

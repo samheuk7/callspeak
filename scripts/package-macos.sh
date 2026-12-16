@@ -12,7 +12,7 @@ DIST_DIR="$ROOT_DIR/dist"
 STAGE_DIR="$ROOT_DIR/build/dmg-stage"
 DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}-macos-${ARCH}.dmg"
 PKG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}-macos-${ARCH}.pkg"
-SUMS_PATH="$DIST_DIR/SHA256SUMS.txt"
+SUMS_PATH="$DIST_DIR/SHA256SUMS-macos-${ARCH}.txt"
 
 echo "=========================================="
 echo " CallSpeak macOS Installer Packager"

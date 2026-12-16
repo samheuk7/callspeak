@@ -74,6 +74,7 @@ cd callspeak
 ```
 - Installs `espeak-ng`, `PortAudio`, the desktop runtime, and a launcher shortcut.
 - Automatically creates **`CallSpeak Virtual Mic`** via PipeWire/PulseAudio on launch.
+- Build installer packages (`.deb` + `.tar.gz`): `./scripts/package-linux.sh` → outputs to `dist/`.
 
 ### Windows (PowerShell Installer — App + VB-Cable)
 Run in PowerShell:
@@ -82,6 +83,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
 - Installs the Python environment, **CallSpeak**, the **VB-Cable** virtual microphone driver, and Desktop/Start Menu shortcuts.
+- Build installer packages (`.exe` setup wizard + portable `.zip`): `.\scripts\package-windows.ps1` → outputs to `dist/`.
 
 ---
 

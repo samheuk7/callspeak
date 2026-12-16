@@ -75,6 +75,7 @@ cd callspeak
 ```
 - `espeak-ng`, `PortAudio`, 앱 실행 환경 및 데스크톱 바로가기를 한 번에 설치합니다.
 - Linux에서는 **CallSpeak** 실행 시 PipeWire/PulseAudio가 **`CallSpeak Virtual Mic`** 가상 마이크를 자동 생성하므로 별도의 서드파티 드라이버가 필요 없습니다.
+- 설치 패키지 생성 (`.deb` + `.tar.gz`): `./scripts/package-linux.sh` → `dist/` 폴더에 생성됩니다.
 
 ### Windows (PowerShell 통합 설치기 — 앱 + VB-Cable 한 번에 설치)
 PowerShell에서 실행:
@@ -83,6 +84,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
 - Python 환경, **CallSpeak** 앱, **VB-Cable** 가상 마이크 드라이버, 바탕화면/시작 메뉴 바로가기까지 한 번에 설치합니다.
+- 설치 패키지 생성 (`.exe` 설치 마법사 + 포터블 `.zip`): `.\scripts\package-windows.ps1` → `dist/` 폴더에 생성됩니다.
 
 ---
 
