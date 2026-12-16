@@ -12,10 +12,7 @@ struct MainView: View {
 
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
-    @State private var didApplyInitialCompactWidth = false
     @FocusState private var isEditorFocused: Bool
-
-    private let compactMinWidth: CGFloat = 340
 
     private var theme: AppTheme {
         AppTheme(colorScheme: colorScheme)
@@ -62,17 +59,14 @@ struct MainView: View {
             }
         }
         .foregroundStyle(theme.textPrimary)
-        .frame(minWidth: compactMinWidth, minHeight: 540)
-        .background(WindowAccessor { window in
-            if !didApplyInitialCompactWidth {
-                didApplyInitialCompactWidth = true
-                if window.frame.size.width > 430 {
-                    var f = window.frame
-                    f.size.width = 390
-                    window.setFrame(f, display: true, animate: false)
-                }
-            }
-        })
+        .frame(
+            minWidth: 360,
+            idealWidth: 400,
+            maxWidth: .infinity,
+            minHeight: 590,
+            idealHeight: 680,
+            maxHeight: .infinity
+        )
         .sheet(isPresented: $showAddPhraseSheet) {
             QuickPhraseEditorSheet(
                 existing: nil,
@@ -147,20 +141,23 @@ struct MainView: View {
             Divider().opacity(0.6)
 
             // Row 2: Live Playback Status & Connection Pill
-            HStack(spacing: 8) {
-                HStack(spacing: 7) {
+            HStack(spacing: 6) {
+                HStack(spacing: 6) {
                     if coordinator.status.isSpeaking {
                         LiveWaveformBars(level: coordinator.ttsLevel, active: true, tint: statusColor)
                     } else {
                         Image(systemName: statusIconName)
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13.5, weight: .bold))
                             .foregroundStyle(statusColor)
                     }
                     Text(coordinator.status.label(lang: lang))
-                        .font(.system(size: 12.5, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
+                .frame(minWidth: 0, alignment: .leading)
+                .layoutPriority(-1)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("현재 재생 상태: \(coordinator.status.label)")
 
@@ -228,6 +225,7 @@ struct MainView: View {
                 .buttonStyle(.plain)
                 .help("\(coordinator.connectionStatusTitle) — 클릭하여 오디오 설정으로 이동 (⌘,)")
             }
+            .frame(height: 24)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -312,6 +310,7 @@ struct MainView: View {
     private var leftWorkspaceColumn: some View {
         VStack(alignment: .leading, spacing: 9) {
             composerCard
+                .layoutPriority(1)
 
             LiveCaptionCard(coordinator: coordinator)
 
@@ -526,6 +525,7 @@ struct MainView: View {
                 }
             }
             .frame(minHeight: 112, maxHeight: .infinity)
+            .clipped()
         }
         .padding(12)
         .background(
