@@ -74,7 +74,7 @@ struct MainView: View {
             idealWidth: 348,
             maxWidth: .infinity,
             minHeight: 240,
-            idealHeight: 480,
+            idealHeight: 506,
             maxHeight: .infinity
         )
         .background(WindowAccessor { window in
@@ -87,14 +87,14 @@ struct MainView: View {
             if !didEnsureComfortableWindowSize {
                 didEnsureComfortableWindowSize = true
                 let targetW: CGFloat = 348
-                let targetH: CGFloat = 480
+                let targetH: CGFloat = 506
                 var frame = window.frame
                 var changed = false
                 if frame.size.width > 365 || frame.size.width < 320 {
                     frame.size.width = targetW
                     changed = true
                 }
-                if frame.size.height > 510 || frame.size.height < 420 {
+                if frame.size.height > 530 || frame.size.height < 495 {
                     frame.origin.y += (frame.size.height - targetH)
                     frame.size.height = targetH
                     changed = true
@@ -1032,6 +1032,7 @@ struct MainView: View {
                     Spacer()
                 }
                 .padding(.top, 2)
+                .padding(.bottom, 10)
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 6)
@@ -1056,8 +1057,8 @@ struct MainView: View {
 
     private func applyAdaptiveWindowHeight(for tab: AppTab, animated: Bool) {
         guard let window = hostWindow else { return }
-        // Unified compact window baseline matching the minimized Settings tab footprint (~480pt)
-        let compactBaseline: CGFloat = 480
+        // Unified compact window baseline matching the minimized Settings tab footprint (~506pt)
+        let compactBaseline: CGFloat = 506
         let targetHeight = compactBaseline
 
         let currentHeight = window.frame.size.height
