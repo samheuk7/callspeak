@@ -226,6 +226,10 @@ struct MacTTSDesktopApp: App {
                     NSWorkspace.shared.open(SupportLinks.githubSponsors)
                 }
 
+                Button(en ? "Support via Buy Me a Coffee" : "Buy Me a Coffee로 후원하기") {
+                    NSWorkspace.shared.open(SupportLinks.buyMeACoffee)
+                }
+
                 Button(en ? "Dial via iPhone" : "iPhone 연동 전화 걸기") {
                     activeTab = (activeTab == .dial) ? .speak : .dial
                 }

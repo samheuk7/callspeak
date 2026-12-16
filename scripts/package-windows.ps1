@@ -110,6 +110,7 @@ CallSpeak Windows 올인원 설치 및 사용 안내 (Version $Version)
 
 GitHub : https://github.com/samheuk7/callspeak
 Sponsor: https://github.com/sponsors/samheuk7
+Coffee : https://buymeacoffee.com/sanbeom
 ============================================================
 "@
     Set-Content -Path (Join-Path $AppDir "README.txt") -Value $ReadmeTxt -Encoding UTF8

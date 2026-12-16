@@ -503,6 +503,35 @@ class CallSpeakWindow(QMainWindow):
         del_phrase_btn.clicked.connect(self._delete_selected_phrase)
         pc.addWidget(del_phrase_btn)
         dc_layout.addWidget(phrase_card)
+
+        # Card 4: Support / Sponsorship
+        support_card = QFrame(objectName="Card")
+        sc = QVBoxLayout(support_card)
+        sc.setContentsMargins(14, 14, 14, 14)
+        sc.setSpacing(8)
+        self.support_title_label = QLabel("개발자 후원 및 응원", objectName="SectionTitle")
+        sc.addWidget(self.support_title_label)
+        self.support_desc_label = QLabel(
+            "후원은 CallSpeak의 지속적인 유지보수와 접근성 기능 개선에 큰 힘이 됩니다.",
+            objectName="MutedText",
+        )
+        self.support_desc_label.setWordWrap(True)
+        sc.addWidget(self.support_desc_label)
+
+        self.sponsor_github_btn = QPushButton("GitHub Sponsors로 후원하기")
+        self.sponsor_github_btn.setToolTip("https://github.com/sponsors/samheuk7")
+        self.sponsor_github_btn.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl("https://github.com/sponsors/samheuk7"))
+        )
+        sc.addWidget(self.sponsor_github_btn)
+
+        self.sponsor_coffee_btn = QPushButton("Buy Me a Coffee로 커피 한 잔 후원")
+        self.sponsor_coffee_btn.setToolTip("https://buymeacoffee.com/sanbeom")
+        self.sponsor_coffee_btn.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl("https://buymeacoffee.com/sanbeom"))
+        )
+        sc.addWidget(self.sponsor_coffee_btn)
+        dc_layout.addWidget(support_card)
         dc_layout.addStretch()
 
         scroll.setWidget(drawer_content)
@@ -693,9 +722,21 @@ class CallSpeakWindow(QMainWindow):
         if is_en:
             self.save_log_btn.setText(f"Log ({count})" if count else "Log")
             self.speak_btn.setText("Speak to Call" if self.settings.output_mode.sends_to_call else "Speak")
+            self.support_title_label.setText("Support CallSpeak")
+            self.support_desc_label.setText(
+                "Your sponsorship directly supports ongoing development and accessibility improvements."
+            )
+            self.sponsor_github_btn.setText("Sponsor on GitHub")
+            self.sponsor_coffee_btn.setText("Buy Me a Coffee")
         else:
             self.save_log_btn.setText(f"기록 저장 ({count})" if count else "기록 저장")
             self.speak_btn.setText("통화로 읽기" if self.settings.output_mode.sends_to_call else "읽기 시작")
+            self.support_title_label.setText("개발자 후원 및 응원")
+            self.support_desc_label.setText(
+                "후원은 CallSpeak의 지속적인 유지보수와 접근성 기능 개선에 큰 힘이 됩니다."
+            )
+            self.sponsor_github_btn.setText("GitHub Sponsors로 후원하기")
+            self.sponsor_coffee_btn.setText("Buy Me a Coffee로 커피 한 잔 후원")
 
     def _apply_editor_font_size(self, pt: int) -> None:
         font = self.editor.font()

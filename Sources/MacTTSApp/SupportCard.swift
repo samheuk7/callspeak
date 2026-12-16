@@ -6,6 +6,7 @@ import SwiftUI
 /// Add optional domestic/international donation URLs here whenever desired.
 enum SupportLinks {
     static let githubSponsors = URL(string: "https://github.com/sponsors/samheuk7")!
+    static let buyMeACoffee = URL(string: "https://buymeacoffee.com/sanbeom")!
     static let githubRepository = URL(string: "https://github.com/samheuk7/callspeak")!
     static let githubIssues = URL(string: "https://github.com/samheuk7/callspeak/issues")!
     static let developerEmail = "samheuk7@daum.net"
@@ -330,6 +331,38 @@ struct SupportDeveloperCard: View {
                 .buttonStyle(.plain)
                 .help("https://github.com/sponsors/samheuk7")
 
+                // Buy Me a Coffee CTA
+                Button {
+                    NSWorkspace.shared.open(SupportLinks.buyMeACoffee)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "cup.and.saucer.fill")
+                            .font(.system(size: 12, weight: .bold))
+                        Text(t("Buy Me a Coffee로 커피 한 잔 후원", "Buy Me a Coffee"))
+                            .font(.system(size: 12.5, weight: .bold))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.94, green: 0.56, blue: 0.08),
+                                        Color(red: 0.85, green: 0.42, blue: 0.06)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("https://buymeacoffee.com/sanbeom")
+
                 // Secondary Support Actions: GitHub Star + Copy Link
                 HStack(spacing: 6) {
                     Button {
@@ -352,7 +385,10 @@ struct SupportDeveloperCard: View {
 
                     Button {
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(SupportLinks.githubSponsors.absoluteString, forType: .string)
+                        NSPasteboard.general.setString(
+                            "\(SupportLinks.githubSponsors.absoluteString)\n\(SupportLinks.buyMeACoffee.absoluteString)",
+                            forType: .string
+                        )
                         copiedFeedback = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                             copiedFeedback = false

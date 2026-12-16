@@ -113,6 +113,7 @@ CallSpeak macOS 올인원 설치 안내
 
 GitHub : https://github.com/samheuk7/callspeak
 Sponsor: https://github.com/sponsors/samheuk7
+Coffee : https://buymeacoffee.com/sanbeom
 ============================================================
 EOF
 

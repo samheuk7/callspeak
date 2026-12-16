@@ -1,6 +1,6 @@
 # CallSpeak — Two-Way Accessibility Call Voice & Live Caption App (macOS · Windows · Linux)
 
-> **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)** · **[💖 Sponsor on GitHub](https://github.com/sponsors/samheuk7)**
+> **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)** · **[💖 Sponsor on GitHub](https://github.com/sponsors/samheuk7)** · **[☕ Buy Me a Coffee](https://buymeacoffee.com/sanbeom)**
 
 > **Project Mission**  
 > **CallSpeak** is a source-available accessibility project created by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—specifically targeting **Intel Macs (`x86_64`)**, **Windows (`x64`)**, and **Linux (`x64`)** where Apple Silicon's built-in Live Captions / Live Speech features are unavailable. *(Apple Silicon `arm64` binaries are intentionally excluded since macOS provides native features there. Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
@@ -182,5 +182,5 @@ python3 -m unittest discover -s desktop/tests -v
 
 - **Author**: TaeBeom Kim (김태범)
 - **Inquiries & Feature Requests**: Use **Settings → Inquiries & Feature Requests** inside the app or open a [GitHub Issue](https://github.com/samheuk7/callspeak/issues)
-- **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/samheuk7) — Your sponsorship directly helps cover ongoing development costs and supports accessibility improvements for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
+- **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) · [☕ Buy Me a Coffee (sanbeom)](https://buymeacoffee.com/sanbeom) — Your sponsorship directly helps cover ongoing development costs and supports accessibility improvements for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
 - **License**: [LICENSE](LICENSE) — All Rights Reserved (Prior Permission Required to use, modify, or share)
