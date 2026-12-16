@@ -67,10 +67,14 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build CallSpeak.app
-        run: ./scripts/build-app.sh
-      - name: Upload macOS App Bundle
+      - name: Build CallSpeak.app & macOS Installers (.dmg / .pkg)
+        run: ./scripts/package-macos.sh
+      - name: Upload macOS App & Installer Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CallSpeak-macOS
-          path: build/CallSpeak.app
+          path: |
+            build/CallSpeak.app
+            dist/*.dmg
+            dist/*.pkg
+            dist/SHA256SUMS.txt

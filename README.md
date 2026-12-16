@@ -67,6 +67,7 @@ cd callspeak
 ```
 - `CallSpeak.app` 빌드 → `/Applications/CallSpeak.app` 설치 → `BlackHole 2ch` 설치 및 `coreaudiod` 재시작까지 한 번에 자동 완료됩니다.
 - 수동 빌드: `./scripts/build-app.sh`
+- 설치 패키지 생성 (`.dmg` + `.pkg`): `./scripts/package-macos.sh` → `dist/` 폴더에 생성됩니다.
 
 ### Linux (PipeWire / PulseAudio 내장 가상 마이크 — 별도 드라이버 불필요)
 ```sh
@@ -167,8 +168,17 @@ python3 -m unittest discover -s desktop/tests -v
 
 ---
 
+## 스토어 배포 및 개발 현황 안내
+
+> **Apple App Store · Google Play 스토어 배포에 대하여**  
+> 현재 **Apple App Store 및 Google Play 스토어 정식 배포는 추후 고민할 예정**입니다.  
+> 개인 개발자로서 스토어 등록·유지 및 개발에 드는 비용이 쉽지 않은 상황이어서, 당장 스토어에 올리기보다는 **충분한 시간을 갖고 방향을 신중히 고민**하고 있습니다.  
+> 당분간은 GitHub 소스 코드와 직접 설치 스크립트·설치 패키지(`.dmg` / `.pkg`)를 통해 계속 개선해 나가겠습니다. 따뜻한 응원과 관심에 감사드립니다.
+
+---
+
 ## 개발자 · 후원 및 라이선스
 
 - **개발자**: 김태범 (TaeBeom Kim)
-- **후원하기**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — 청각장애인 접근성 통화 지원 기능의 지속적인 개발과 유지보수에 큰 힘이 됩니다. *(앱 내 **설정 → 개발자 후원 및 응원** 카드에서도 바로 이동할 수 있습니다.)*
+- **후원하기**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — 개발 및 유지보수 비용 부담을 덜고 청각장애인 접근성 기능을 지속적으로 발전시키는 데 큰 힘이 됩니다. *(앱 내 **설정 → 개발자 후원 및 응원** 카드에서도 바로 이동할 수 있습니다.)*
 - **라이선스**: [LICENSE](LICENSE) — 개발자 사전 허가 후 사용·수정·공유 가능 (All Rights Reserved — Prior Permission Required)

@@ -66,6 +66,7 @@ cd callspeak
 ```
 - Builds `CallSpeak.app`, installs it into `/Applications/CallSpeak.app`, installs `BlackHole 2ch`, and restarts `coreaudiod`.
 - Manual build: `./scripts/build-app.sh`
+- Build installer packages (`.dmg` + `.pkg`): `./scripts/package-macos.sh` → outputs to `dist/`.
 
 ### Linux (Built-in PipeWire / PulseAudio Virtual Mic — No Extra Driver Needed)
 ```sh
@@ -166,8 +167,17 @@ python3 -m unittest discover -s desktop/tests -v
 
 ---
 
+## App Store & Distribution Notice
+
+> **Regarding Apple App Store & Google Play Store Distribution**  
+> Official publishing on the **Apple App Store and Google Play Store is something I plan to consider in the future**.  
+> As an independent developer, covering ongoing development and store publishing costs is not easy right now, so I am taking time to carefully think through the best path forward.  
+> In the meantime, CallSpeak will continue to be developed and shared via GitHub source, installer scripts, and standalone macOS installer packages (`.dmg` / `.pkg`). Thank you for your patience and support.
+
+---
+
 ## Author, Sponsorship & License
 
 - **Author**: TaeBeom Kim (김태범)
-- **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) — Your sponsorship directly supports ongoing accessibility development and maintenance for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
+- **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/samheuk7) — Your sponsorship directly helps cover ongoing development costs and supports accessibility improvements for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
 - **License**: [LICENSE](LICENSE) — All Rights Reserved (Prior Permission Required to use, modify, or share)
