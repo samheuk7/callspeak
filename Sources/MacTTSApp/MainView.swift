@@ -311,9 +311,9 @@ struct MainView: View {
 
     private var leftWorkspaceColumn: some View {
         VStack(alignment: .leading, spacing: 9) {
-            LiveCaptionCard(coordinator: coordinator)
-
             composerCard
+
+            LiveCaptionCard(coordinator: coordinator)
 
             if !coordinator.quickPhrases.isEmpty {
                 quickPhraseStrip
