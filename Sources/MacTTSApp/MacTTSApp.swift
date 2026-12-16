@@ -59,7 +59,7 @@ struct MacTTSDesktopApp: App {
             }
         }
         .windowToolbarStyle(.unified)
-        .defaultSize(width: 400, height: 680)
+        .defaultSize(width: 440, height: 710)
         .commands {
             let en = (coordinator.settings.appLanguage == .english)
             CommandGroup(replacing: .appSettings) {

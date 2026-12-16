@@ -12,6 +12,7 @@ struct MainView: View {
 
     @State private var showAddPhraseSheet = false
     @State private var draftPhraseText = ""
+    @State private var didEnsureComfortableWindowSize = false
     @FocusState private var isEditorFocused: Bool
 
     private var theme: AppTheme {
@@ -60,13 +61,30 @@ struct MainView: View {
         }
         .foregroundStyle(theme.textPrimary)
         .frame(
-            minWidth: 360,
-            idealWidth: 400,
+            minWidth: 420,
+            idealWidth: 440,
             maxWidth: .infinity,
-            minHeight: 590,
-            idealHeight: 680,
+            minHeight: 640,
+            idealHeight: 700,
             maxHeight: .infinity
         )
+        .background(WindowAccessor { window in
+            if !didEnsureComfortableWindowSize {
+                didEnsureComfortableWindowSize = true
+                let minW: CGFloat = 440
+                let minH: CGFloat = 710
+                if window.frame.size.width < minW || window.frame.size.height < minH {
+                    var frame = window.frame
+                    let targetW = max(frame.size.width, minW)
+                    let targetH = max(frame.size.height, minH)
+                    // Keep top-left anchored while expanding downward so titlebar stays in place
+                    frame.origin.y -= (targetH - frame.size.height)
+                    frame.size.width = targetW
+                    frame.size.height = targetH
+                    window.setFrame(frame, display: true, animate: false)
+                }
+            }
+        })
         .sheet(isPresented: $showAddPhraseSheet) {
             QuickPhraseEditorSheet(
                 existing: nil,
@@ -524,7 +542,7 @@ struct MainView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .frame(minHeight: 112, maxHeight: .infinity)
+            .frame(minHeight: 108, maxHeight: .infinity)
             .clipped()
         }
         .padding(12)
