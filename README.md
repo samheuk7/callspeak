@@ -5,6 +5,9 @@
 > **개발 취지**  
 > **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑과 실시간 자막으로 자연스럽게 소통할 수 있도록 돕기 위해, macOS 기본 실시간 자막·실시간 말하기 기능이 지원되지 않는 **Intel Mac(`x86_64`) 환경**을 비롯해 **Windows(`x64`) · Linux(`x64`)**에서 가볍고 안정적으로 동작하도록 **김태범(TaeBeom Kim)** 이 개발한 공개 소스 접근성 프로젝트입니다. *(Apple Silicon Mac은 macOS 기본 접근성 기능이 내장되어 있어 별도 패키징에서 제외합니다. 사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*
 
+> **개발 배경**  
+> Apple 최신 기기(Apple 실리콘 Mac, iPhone 등)에는 통화 중 입력한 문장을 읽어 주는 **실시간 말하기(Live Speech)** 와 상대방 목소리를 글자로 보여 주는 **실시간 자막(Live Captions)** 이 기본으로 들어 있습니다. 하지만 Mac에서는 이 기능들이 Apple 실리콘 Mac에서만 지원되어 Intel Mac에서는 쓸 수 없습니다. **CallSpeak**은 Apple의 이 기능들에서 아이디어를 얻어, 같은 경험을 **Intel MacBook**뿐 아니라 **Windows · Linux**에서도 쓸 수 있도록 만든 프로젝트입니다. Apple 최신 기기가 없어도 이런 기능이 필요한 분들께 도움이 되면 좋겠습니다. 불편한 점이나 개선 아이디어가 있으면 [Issues](https://github.com/samheuk7/callspeak/issues)로 알려 주세요. *(CallSpeak은 Apple과 관련이 없는 독립 프로젝트입니다. 참고: [Apple 지원 — 실시간 말하기](https://support.apple.com/ko-kr/105018), [Apple 지원 — Mac의 실시간 자막](https://support.apple.com/ko-kr/guide/mac-help/mchldd11f4fd/mac))*
+
 **macOS, Windows, Linux**에서 한국어·영어 문장을 OS 기본 오프라인 음성 합성(TTS)으로 자연스럽게 읽어 가상 마이크로 통화 상대방에게 전달하고, macOS에서는 **상대방 통화 음성의 실시간 텍스트 자막(STT)**, **맥북 마이크로 말해서 실시간 텍스트 입력**, 그리고 **전화 수신·발신 자동 감지 및 모드 전환**까지 한 창에서 통합 지원합니다.
 
 - **개발자**: 김태범 (TaeBeom Kim)
