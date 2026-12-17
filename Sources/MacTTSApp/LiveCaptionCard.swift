@@ -124,6 +124,22 @@ struct LiveCaptionCard: View {
                     errorBanner(message: msg)
                 }
 
+                // Privacy notice: on Macs without on-device recognition (Intel Macs), audio goes to Apple's servers.
+                if SpeechRecognitionPrivacy.usesAppleServer(for: coordinator.settings.captionLanguage) {
+                    HStack(alignment: .top, spacing: 5) {
+                        Image(systemName: "icloud")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(theme.textSecondary)
+                        Text(t(
+                            "이 Mac에서는 상대방 음성이 Apple 음성 인식 서버로 전송되어 글자로 바뀝니다.",
+                            "On this Mac, the caller's voice is sent to Apple's speech recognition servers to make captions."
+                        ))
+                        .font(.system(size: 10, weight: .regular))
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
                 // Stable Fixed-Height Live Captions Scroll Area
                 // Never expands or collapses as text streams in, so surrounding cards and the window stay rock-steady.
                 ScrollViewReader { proxy in

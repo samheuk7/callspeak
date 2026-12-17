@@ -64,7 +64,7 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 김태범 (TaeBeom Kim). All rights reserved.</string>
+    <string>Copyright © 2026 김태범 (TaeBeom Kim). MIT License.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>맥북 마이크로 말해서 실시간 텍스트를 입력(음성 받아쓰기)하거나 마이크 + TTS 혼합 모드에서 음성을 전달하기 위해 마이크 접근 권한이 필요합니다.</string>
     <key>NSAudioCaptureUsageDescription</key>

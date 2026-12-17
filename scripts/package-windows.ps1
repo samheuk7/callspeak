@@ -1,12 +1,12 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    CallSpeak Windows All-in-One Installer Packager (.exe Setup with Auto VB-Cable + Portable .zip)
+    CallSpeak Windows Installer Packager (.exe Setup + Portable .zip)
     Developer: 김태범 (TaeBeom Kim)
 .DESCRIPTION
-    Builds a standalone PyInstaller Windows executable, bundles an automatic VB-Cable helper,
-    packages a portable .zip, and builds a native Windows Setup .exe installer via Inno Setup
-    that automatically installs VB-Cable alongside CallSpeak in one wizard.
+    Builds a standalone PyInstaller Windows executable, bundles a VB-CABLE check helper
+    (opens the official download page), packages a portable .zip, and builds a native
+    Windows Setup .exe installer via Inno Setup.
 #>
 param(
     [string]$Version = "1.0.0",
@@ -43,7 +43,7 @@ try {
         throw "CallSpeak.exe not found at $AppDir"
     }
 
-    # Bundle 1-click automatic VB-Cable installer helper script (used by Inno Setup & portable users)
+    # Bundle VB-Cable helper script (checks for VB-CABLE and opens its official download page)
     $InstallVBCablePs1 = @'
 $ErrorActionPreference = "Continue"
 
@@ -54,35 +54,11 @@ if ($existing) {
     exit 0
 }
 
-# 1) Try official winget package first
-if (Get-Command winget -ErrorAction SilentlyContinue) {
-    Write-Host "Installing VB-Cable via winget..."
-    winget install --id VB-Audio.VBCable -e --source winget --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "VB-Cable installed via winget."
-        exit 0
-    }
-}
-
-# 2) Fallback: download official VB-Cable Driver Pack and launch installer
-try {
-    $tmpZip = Join-Path $env:TEMP "VBCABLE_Driver_Pack.zip"
-    $tmpDir = Join-Path $env:TEMP "VBCABLE_Driver_Pack"
-    if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir }
-    Write-Host "Downloading official VB-Cable driver..."
-    Invoke-WebRequest -Uri "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip" -OutFile $tmpZip -UseBasicParsing -TimeoutSec 45
-    Expand-Archive -Path $tmpZip -DestinationPath $tmpDir -Force
-    $setupExe = Join-Path $tmpDir "VBCABLE_Setup_x64.exe"
-    if (-not (Test-Path $setupExe)) {
-        $setupExe = Get-ChildItem -Path $tmpDir -Filter "*Setup_x64.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-    }
-    if ($setupExe -and (Test-Path $setupExe)) {
-        Write-Host "Launching VB-Cable driver installer (UAC prompt may appear)..."
-        Start-Process -FilePath $setupExe -Verb RunAs -Wait
-    }
-} catch {
-    Write-Warning "VB-Cable auto-install skipped: $_"
-}
+# VB-CABLE is not downloaded or run automatically (no unverified downloads, no accepting
+# its license on the user's behalf). Open the official download page instead.
+Write-Host "VB-CABLE is not installed. Opening the official download page: https://vb-audio.com/Cable/"
+Write-Host "Download the Driver Pack there, extract it, and run VBCABLE_Setup_x64.exe as administrator."
+Start-Process "https://vb-audio.com/Cable/"
 exit 0
 '@
     Set-Content -Path (Join-Path $AppDir "install-vbcable.ps1") -Value $InstallVBCablePs1 -Encoding UTF8
@@ -100,10 +76,11 @@ pause
 CallSpeak Windows 올인원 설치 및 사용 안내 (Version $Version)
 ============================================================
 
-1. 설치 마법사(CallSpeak-$Version-windows-x64-setup.exe)로 설치하면
-   CallSpeak 앱과 통화용 가상 마이크(VB-Cable)가 한 번에 자동 설치됩니다.
-2. 포터블(.zip) 사용 시 VB-Cable이 없다면 동봉된 'install-vbcable.bat'을
-   더블클릭하면 자동으로 설치됩니다.
+1. 설치 마법사(CallSpeak-$Version-windows-x64-setup.exe)로 CallSpeak 앱을 설치합니다.
+   코드 서명이 없어 'Windows의 PC 보호' 창이 뜨면 '추가 정보' -> '실행'을 누르세요.
+2. 통화용 가상 마이크(VB-CABLE)는 공식 사이트(https://vb-audio.com/Cable/)에서
+   직접 받아 설치합니다. 동봉된 'install-vbcable.bat'을 실행하면 설치 여부를 확인하고
+   공식 다운로드 페이지를 열어 줍니다.
 3. 통화 앱(Zoom/Discord/카카오톡/Teams 등) 오디오 설정에서:
    - 마이크: CABLE Output (VB-Audio Virtual Cable)
    - 스피커: 내 스피커 또는 헤드폰 유지
@@ -114,6 +91,8 @@ Coffee : https://buymeacoffee.com/sanbeom
 ============================================================
 "@
     Set-Content -Path (Join-Path $AppDir "README.txt") -Value $ReadmeTxt -Encoding UTF8
+    Copy-Item -Path (Join-Path $RootDir "LICENSE") -Destination (Join-Path $AppDir "LICENSE.txt") -Force
+    Copy-Item -Path (Join-Path $RootDir "THIRD_PARTY_NOTICES.md") -Destination (Join-Path $AppDir "THIRD_PARTY_NOTICES.md") -Force
 
     Write-Host "[2/4] Creating portable ZIP archive..." -ForegroundColor Yellow
     if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
@@ -156,7 +135,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "vbcable"; Description: "VB-Cable 가상 오디오 드라이버 자동 설치 / Auto-install VB-Cable Virtual Mic (Recommended)"; GroupDescription: "추가 구성 요소 / Components:"
+Name: "vbcable"; Description: "VB-CABLE이 없으면 공식 다운로드 페이지 열기 / Open the VB-CABLE download page if it is missing (Recommended)"; GroupDescription: "추가 구성 요소 / Components:"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
@@ -169,7 +148,7 @@ Name: "{group}\Uninstall CallSpeak"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\CallSpeak"; Filename: "{app}\CallSpeak.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-vbcable.ps1"""; StatusMsg: "VB-Cable 가상 오디오 드라이버 설치 확인 중..."; Tasks: vbcable; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-vbcable.ps1"""; StatusMsg: "VB-CABLE 가상 오디오 드라이버 확인 중..."; Tasks: vbcable; Flags: runhidden waituntilterminated
 Filename: "{app}\CallSpeak.exe"; Description: "{cm:LaunchProgram,CallSpeak}"; Flags: nowait postinstall skipifsilent
 "@
         $utf8Bom = New-Object System.Text.UTF8Encoding $true

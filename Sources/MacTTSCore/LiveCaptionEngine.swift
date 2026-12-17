@@ -3,6 +3,16 @@ import CoreAudio
 import Foundation
 import Speech
 
+/// Tells whether Apple speech recognition for a language runs on this Mac or on Apple's servers.
+public enum SpeechRecognitionPrivacy {
+    /// `true` when on-device recognition isn't available for this language (for example on Intel Macs),
+    /// so live captions and dictation send audio to Apple's speech recognition service.
+    public static func usesAppleServer(for language: CaptionLanguage) -> Bool {
+        guard let recognizer = SFSpeechRecognizer(locale: language.locale) else { return false }
+        return !recognizer.supportsOnDeviceRecognition
+    }
+}
+
 /// Pure helper for deduplicating and normalizing live STT utterance commits.
 public enum LiveCaptionTextAccumulator {
     public static func clean(_ raw: String) -> String {

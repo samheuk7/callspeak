@@ -3,7 +3,7 @@
 > **[🇰🇷 한국어 (Korean)](README.md)** · **[🇺🇸 English Guide](README.en.md)** · **[💖 개발자 후원 (GitHub Sponsors)](https://github.com/sponsors/samheuk7)** · **[☕ Buy Me a Coffee](https://buymeacoffee.com/sanbeom)**
 
 > **개발 취지**  
-> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑과 실시간 자막으로 자연스럽게 소통할 수 있도록 돕기 위해, macOS 기본 실시간 자막·실시간 말하기 기능이 지원되지 않는 **Intel Mac(`x86_64`) 환경**을 비롯해 **Windows(`x64`) · Linux(`x64`)**에서 가볍고 안정적으로 동작하도록 **김태범(TaeBeom Kim)** 이 개발한 공개 소스 접근성 프로젝트입니다. *(Apple Silicon Mac은 macOS 기본 접근성 기능이 내장되어 있어 별도 패키징에서 제외합니다. 사용·수정·공유 시 개발자 사전 허가 필요 — [LICENSE](LICENSE) 참고)*
+> **CallSpeak**은 청각장애인(및 발화에 어려움이 있는 분들)이 전화 통화나 화상 통화에서 타이핑과 실시간 자막으로 자연스럽게 소통할 수 있도록 돕기 위해, macOS 기본 실시간 자막·실시간 말하기 기능이 지원되지 않는 **Intel Mac(`x86_64`) 환경**을 비롯해 **Windows(`x64`) · Linux(`x64`)**에서 가볍고 안정적으로 동작하도록 **김태범(TaeBeom Kim)** 이 개발한 오픈소스 접근성 프로젝트입니다. *(Apple Silicon Mac은 macOS 기본 접근성 기능이 내장되어 있어 별도 패키징에서 제외합니다. MIT 라이선스 — [LICENSE](LICENSE) 참고)*
 
 > **개발 배경**  
 > Apple 최신 기기(Apple 실리콘 Mac, iPhone 등)에는 통화 중 입력한 문장을 읽어 주는 **실시간 말하기(Live Speech)** 와 상대방 목소리를 글자로 보여 주는 **실시간 자막(Live Captions)** 이 기본으로 들어 있습니다. 하지만 Mac에서는 이 기능들이 Apple 실리콘 Mac에서만 지원되어 Intel Mac에서는 쓸 수 없습니다. **CallSpeak**은 Apple의 이 기능들에서 아이디어를 얻어, 같은 경험을 **Intel MacBook**뿐 아니라 **Windows · Linux**에서도 쓸 수 있도록 만든 프로젝트입니다. Apple 최신 기기가 없어도 이런 기능이 필요한 분들께 도움이 되면 좋겠습니다. 불편한 점이나 개선 아이디어가 있으면 [Issues](https://github.com/samheuk7/callspeak/issues)로 알려 주세요. *(CallSpeak은 Apple과 관련이 없는 독립 프로젝트입니다. 참고: [Apple 지원 — 실시간 말하기](https://support.apple.com/ko-kr/105018), [Apple 지원 — Mac의 실시간 자막](https://support.apple.com/ko-kr/guide/mac-help/mchldd11f4fd/mac))*
@@ -12,7 +12,7 @@
 
 - **개발자**: 김태범 (TaeBeom Kim)
 - **GitHub**: https://github.com/samheuk7/callspeak
-- **라이선스**: [LICENSE](LICENSE) (개발자 **김태범**의 사전 허가를 받은 후 사용·수정·공유 가능 / All Rights Reserved)
+- **라이선스**: [MIT License](LICENSE) (함께 쓰는 서드파티 구성 요소는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 참고)
 
 ---
 
@@ -21,6 +21,7 @@
 ### 🎙️ 양방향 실시간 음성·자막 (macOS 네이티브)
 - **상대방 통화 소리 실시간 자막 (`⌘L`)**:
   - macOS Core Audio Process Tap(macOS 14.2+) / ScreenCaptureKit(macOS 13+)을 이용해 **FaceTime · iPhone 연동 전화(`avconferenced`) · Zoom · Teams · Discord · 카카오톡** 등의 상대방 목소리를 실시간 한국어·영어 텍스트 자막으로 표시합니다.
+  - **개인정보 안내**: Intel Mac에서는 macOS가 기기 안 음성 인식을 지원하지 않아, 상대방 음성이 **Apple 음성 인식 서버로 전송되어** 글자로 바뀝니다(Apple 실리콘 Mac에서는 기기 안에서 처리). `말해서 입력(⌘M)`도 같습니다. 앱의 자막 카드에도 이 안내가 표시되며, 필요하면 통화 상대방에게 자막 사용을 미리 알려 주세요.
   - CallSpeak 자체의 TTS 출력은 PID 기준으로 자동 제외되므로 내 TTS 음성이 상대방 자막으로 중복 인식되지 않습니다.
   - 긴 통화에서도 45초 주기 자동 세션 갱신과 발화 멈춤 감지로 끊김 없이 연속 인식됩니다.
 - **맥북에 말해서 실시간 텍스트 생성 (`⌘M` · 수동 버튼 방식)**:
@@ -57,6 +58,16 @@
 
 ## 2. OS별 원스텝 통합 설치 (설치 시 한국어 / English 선택 지원)
 
+### 설치 파일로 받기 (GitHub Releases)
+[Releases](https://github.com/samheuk7/callspeak/releases) 페이지에서 OS에 맞는 파일을 받으세요. 설치 파일에는 Apple 공증(notarization)과 Windows 코드 서명이 없어서, 처음 열 때 경고가 한 번 뜰 수 있습니다.
+
+- **macOS**: 앱이나 `.pkg`를 열었을 때 막히면 **시스템 설정 → 개인정보 보호 및 보안**으로 가서 아래쪽의 **그래도 열기**를 누르고 한 번 더 엽니다.
+- **Windows**: **Windows의 PC 보호(SmartScreen)** 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
+- **Linux**: `.deb`는 `sudo apt install ./CallSpeak-*.deb`, `.tar.gz`는 압축을 풀고 동봉된 `install-deps.sh`를 실행합니다.
+- **통화용 가상 마이크 드라이버는 따로 설치합니다**: macOS는 [BlackHole 2ch 공식 사이트](https://existential.audio/blackhole/) 또는 `brew install blackhole-2ch`, Windows는 [VB-CABLE 공식 사이트](https://vb-audio.com/Cable/)에서 받습니다. Linux는 필요 없습니다.
+
+### 소스에서 직접 빌드·설치하기
+
 > 모든 OS 설치기(`install-macos.sh`, `install-linux.sh`, `install-windows.ps1`)는 설치 시작 시 **한국어(Korean)** / **English** 선택 프롬프트를 제공하며, 설치 후에도 앱 내 **설정 → 화면 · 언어 · 글씨 크기**에서 언제든 전환할 수 있습니다.
 
 ```sh
@@ -68,9 +79,9 @@ cd callspeak
 ```sh
 ./scripts/install-macos.sh
 ```
-- `CallSpeak.app` 빌드 → `/Applications/CallSpeak.app` 설치 → `BlackHole 2ch` 설치 및 `coreaudiod` 재시작까지 한 번에 자동 완료됩니다.
+- `CallSpeak.app` 빌드 → `/Applications/CallSpeak.app` 설치 → Homebrew로 `BlackHole 2ch` 설치(Homebrew가 없으면 공식 사이트 안내) 및 `coreaudiod` 재시작까지 진행됩니다.
 - 수동 빌드: `./scripts/build-app.sh`
-- 올인원 설치 패키지 생성 (`.dmg` + `.pkg`, **BlackHole 2ch 자동 설치 포함**): `./scripts/package-macos.sh` → `dist/` 폴더에 생성됩니다.
+- 설치 패키지 생성 (`.dmg` + `.pkg`, BlackHole 2ch는 별도 설치 안내): `./scripts/package-macos.sh` → `dist/` 폴더에 생성됩니다.
 
 ### Linux (PipeWire / PulseAudio 내장 가상 마이크 — 별도 드라이버 불필요)
 ```sh
@@ -80,14 +91,14 @@ cd callspeak
 - Linux에서는 **CallSpeak** 실행 시 PipeWire/PulseAudio가 **`CallSpeak Virtual Mic`** 가상 마이크를 자동 생성하므로 별도의 서드파티 드라이버가 필요 없습니다.
 - 설치 패키지 생성 (`.deb` 의존성 자동 설치 + 포터블 `.tar.gz` 1클릭 의존성 스크립트 포함): `./scripts/package-linux.sh` → `dist/` 폴더에 생성됩니다.
 
-### Windows (PowerShell 통합 설치기 — 앱 + VB-Cable 한 번에 설치)
+### Windows (PowerShell 통합 설치기)
 PowerShell에서 실행:
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
-- Python 환경, **CallSpeak** 앱, **VB-Cable** 가상 마이크 드라이버, 바탕화면/시작 메뉴 바로가기까지 한 번에 설치합니다.
-- 올인원 설치 패키지 생성 (`.exe` 설치 마법사에 **VB-Cable 자동 설치 포함** + 포터블 `.zip`): `.\scripts\package-windows.ps1` → `dist/` 폴더에 생성됩니다.
+- Python 환경, **CallSpeak** 앱, 바탕화면/시작 메뉴 바로가기를 설치합니다. **VB-CABLE**이 없으면 공식 다운로드 페이지를 열어 주며, 드라이버는 직접 받아 설치합니다.
+- 설치 패키지 생성 (`.exe` 설치 마법사 + 포터블 `.zip`, VB-CABLE은 공식 페이지 안내): `.\scripts\package-windows.ps1` → `dist/` 폴더에 생성됩니다.
 
 ---
 
@@ -187,4 +198,4 @@ python3 -m unittest discover -s desktop/tests -v
 - **개발자**: 김태범 (TaeBeom Kim)
 - **문의 및 기능 요청**: 앱 내 **설정 → 문의사항 · 기능 반영 요청** 카드 또는 [GitHub Issues](https://github.com/samheuk7/callspeak/issues)
 - **후원하기**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) · [☕ Buy Me a Coffee (sanbeom)](https://buymeacoffee.com/sanbeom) — 개발 및 유지보수 비용 부담을 덜고 청각장애인 접근성 기능을 지속적으로 발전시키는 데 큰 힘이 됩니다. *(앱 내 **설정 → 개발자 후원 및 응원** 카드에서도 바로 이동할 수 있습니다.)*
-- **라이선스**: [LICENSE](LICENSE) — 개발자 사전 허가 후 사용·수정·공유 가능 (All Rights Reserved — Prior Permission Required)
+- **라이선스**: [MIT License](LICENSE) — 누구나 자유롭게 사용·수정·배포할 수 있습니다. 서드파티 구성 요소의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.

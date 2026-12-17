@@ -4,7 +4,7 @@
     CallSpeak One-Step Windows Installer (개발자: 김태범 / TaeBeom Kim)
 .DESCRIPTION
     Lets the user choose Korean or English at install time, installs Python (via winget if missing),
-    installs CallSpeak, installs VB-Cable virtual audio driver (unless -SkipVBCable is set),
+    installs CallSpeak, checks for the VB-CABLE virtual audio driver and opens its official download page if missing (unless -SkipVBCable is set),
     and creates Desktop & Start Menu shortcuts.
 #>
 param(
@@ -45,7 +45,7 @@ $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pythonCmd) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "Installing Python 3.12 via winget..."
-        winget install --id Python.Python.3.12 -e --source winget --accept-package-agreements --accept-source-agreements
+        winget install --id Python.Python.3.12 -e --source winget
         $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     } else {
         throw "Python 3.10+ and winget were not found. Please install Python from https://www.python.org/downloads/."
@@ -73,17 +73,17 @@ $SettingsObj["app_language"] = $Lang
 $SettingsObj | ConvertTo-Json -Depth 4 | Set-Content -Path $SettingsPath -Encoding UTF8
 
 Write-Host ""
-Write-Host "[3/4] Checking / installing VB-Cable virtual audio driver..." -ForegroundColor Yellow
+Write-Host "[3/4] Checking VB-CABLE virtual audio driver..." -ForegroundColor Yellow
 if ($SkipVBCable) {
     Write-Host "-SkipVBCable set; skipping VB-Cable installation."
-} elseif (Get-Command winget -ErrorAction SilentlyContinue) {
-    try {
-        winget install --id VB-Audio.Cable -e --source winget --accept-package-agreements --accept-source-agreements
-    } catch {
-        Write-Warning "Automatic VB-Cable install failed. You can install it manually from https://vb-audio.com/Cable/."
-    }
+} elseif (Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "VB-Audio|CABLE" }) {
+    Write-Host "VB-CABLE is already installed."
 } else {
-    Write-Warning "winget unavailable. Please install VB-Cable from https://vb-audio.com/Cable/."
+    # Not downloaded or installed automatically: the user installs it from the official site
+    # and accepts VB-Audio's license there.
+    Write-Warning "VB-CABLE is not installed. Opening the official download page: https://vb-audio.com/Cable/"
+    Write-Host "Download the Driver Pack, extract it, run VBCABLE_Setup_x64.exe as administrator, then reboot."
+    Start-Process "https://vb-audio.com/Cable/"
 }
 
 Write-Host ""

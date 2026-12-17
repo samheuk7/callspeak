@@ -3,7 +3,7 @@
 > **[🇰🇷 한국어 안내문 (Korean)](README.md)** · **[🇺🇸 English](README.en.md)** · **[💖 Sponsor on GitHub](https://github.com/sponsors/samheuk7)** · **[☕ Buy Me a Coffee](https://buymeacoffee.com/sanbeom)**
 
 > **Project Mission**  
-> **CallSpeak** is a source-available accessibility project created by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—specifically targeting **Intel Macs (`x86_64`)**, **Windows (`x64`)**, and **Linux (`x64`)** where Apple Silicon's built-in Live Captions / Live Speech features are unavailable. *(Apple Silicon `arm64` binaries are intentionally excluded since macOS provides native features there. Prior permission from the author is required to use, modify, or share — see [LICENSE](LICENSE).)*
+> **CallSpeak** is an open-source accessibility project created by **TaeBeom Kim** to help deaf and hard-of-hearing people (and anyone who has difficulty speaking) communicate naturally on phone and video calls using text-to-speech and real-time captions—specifically targeting **Intel Macs (`x86_64`)**, **Windows (`x64`)**, and **Linux (`x64`)** where Apple Silicon's built-in Live Captions / Live Speech features are unavailable. *(Apple Silicon `arm64` binaries are intentionally excluded since macOS provides native features there. MIT License — see [LICENSE](LICENSE).)*
 
 > **Background**  
 > Apple's latest devices (Apple silicon Macs, iPhone, and more) include **Live Speech**, which speaks what you type during calls, and **Live Captions**, which turns the other person's voice into text. On the Mac, however, these features are available only on Apple silicon models, so Intel Macs can't use them. **CallSpeak** takes its idea from these Apple features and brings the same experience to **Intel MacBooks**, as well as **Windows and Linux**. I hope it helps anyone who needs these features but doesn't have Apple's latest devices. If something is inconvenient or you have an idea for improvement, please let me know in [Issues](https://github.com/samheuk7/callspeak/issues). *(CallSpeak is an independent project and is not affiliated with Apple. See: [Apple Support — Live Speech](https://support.apple.com/en-us/105018), [Apple Support — Live Captions on Mac](https://support.apple.com/guide/mac-help/mchldd11f4fd/mac))*
@@ -12,7 +12,7 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
 
 - **Developer**: TaeBeom Kim (김태범)
 - **GitHub**: https://github.com/samheuk7/callspeak
-- **License**: [LICENSE](LICENSE) (All Rights Reserved — Prior Permission Required)
+- **License**: [MIT License](LICENSE) (third-party components: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
 
 ---
 
@@ -21,6 +21,7 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
 ### 🎙️ Real-Time Two-Way Speech & Live Captions (Native macOS)
 - **Live Incoming Caller Captions (`⌘L`)**:
   - Uses macOS Core Audio Process Taps (macOS 14.2+) with automatic ScreenCaptureKit fallback (macOS 13+) to capture incoming caller voices from **FaceTime, iPhone Continuity Calls (`avconferenced`), Zoom, Teams, Discord, and KakaoTalk** and display real-time Korean/English captions.
+  - **Privacy note**: Intel Macs don't support on-device speech recognition, so the caller's voice is **sent to Apple's speech recognition servers** to make captions (Apple silicon Macs process it on the device). Dictation (`⌘M`) works the same way. The caption card in the app shows this notice too; consider letting the other person know you use captions.
   - Automatically excludes CallSpeak's own PID so your outbound TTS audio is never transcribed as the caller's voice.
   - Supports unlimited call duration with automatic speech-pause segmentation and proactive 45-second recognition session rotation.
 - **On-Demand MacBook Voice-to-Text Dictation (`⌘M`)**:
@@ -56,6 +57,16 @@ CallSpeak lets you type or speak Korean/English sentences, speak them into phone
 
 ## 2. One-Step Installation (Korean / English Selection Included)
 
+### Download from GitHub Releases
+Get the file for your OS from the [Releases](https://github.com/samheuk7/callspeak/releases) page. The installers are not notarized by Apple or code-signed for Windows, so you may see a warning the first time you open them.
+
+- **macOS**: if the app or `.pkg` is blocked, go to **System Settings → Privacy & Security**, click **Open Anyway** near the bottom, then open it again.
+- **Windows**: if **Windows protected your PC (SmartScreen)** appears, click **More info → Run anyway**.
+- **Linux**: install the `.deb` with `sudo apt install ./CallSpeak-*.deb`, or extract the `.tar.gz` and run the included `install-deps.sh`.
+- **Install the virtual call-mic driver separately**: on macOS from the [official BlackHole 2ch site](https://existential.audio/blackhole/) or with `brew install blackhole-2ch`; on Windows from the [official VB-CABLE site](https://vb-audio.com/Cable/). Linux needs none.
+
+### Build and install from source
+
 > Every OS installer (`install-macos.sh`, `install-linux.sh`, `install-windows.ps1`) prompts for **Korean / English** at setup time, and you can switch anytime inside **Settings → Display, Language & Text Size**.
 
 ```sh
@@ -67,9 +78,9 @@ cd callspeak
 ```sh
 ./scripts/install-macos.sh
 ```
-- Builds `CallSpeak.app`, installs it into `/Applications/CallSpeak.app`, installs `BlackHole 2ch`, and restarts `coreaudiod`.
+- Builds `CallSpeak.app`, installs it into `/Applications/CallSpeak.app`, installs `BlackHole 2ch` with Homebrew (or points you to the official site if Homebrew is missing), and restarts `coreaudiod`.
 - Manual build: `./scripts/build-app.sh`
-- Build all-in-one installer packages (`.dmg` + `.pkg` with **automatic BlackHole 2ch installation**): `./scripts/package-macos.sh` → outputs to `dist/`.
+- Build installer packages (`.dmg` + `.pkg`; BlackHole 2ch is installed separately): `./scripts/package-macos.sh` → outputs to `dist/`.
 
 ### Linux (Built-in PipeWire / PulseAudio Virtual Mic — No Extra Driver Needed)
 ```sh
@@ -79,14 +90,14 @@ cd callspeak
 - Automatically creates **`CallSpeak Virtual Mic`** via PipeWire/PulseAudio on launch.
 - Build all-in-one installer packages (`.deb` with auto dependencies + portable `.tar.gz` with 1-click dep script): `./scripts/package-linux.sh` → outputs to `dist/`.
 
-### Windows (PowerShell Installer — App + VB-Cable)
+### Windows (PowerShell Installer)
 Run in PowerShell:
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\install-windows.ps1
 ```
-- Installs the Python environment, **CallSpeak**, the **VB-Cable** virtual microphone driver, and Desktop/Start Menu shortcuts.
-- Build all-in-one installer packages (`.exe` setup wizard with **automatic VB-Cable driver install** + portable `.zip`): `.\scripts\package-windows.ps1` → outputs to `dist/`.
+- Installs the Python environment, **CallSpeak**, and Desktop/Start Menu shortcuts. If **VB-CABLE** is missing, it opens the official download page so you can install the driver yourself.
+- Build installer packages (`.exe` setup wizard + portable `.zip`; VB-CABLE via its official page): `.\scripts\package-windows.ps1` → outputs to `dist/`.
 
 ---
 
@@ -186,4 +197,4 @@ python3 -m unittest discover -s desktop/tests -v
 - **Author**: TaeBeom Kim (김태범)
 - **Inquiries & Feature Requests**: Use **Settings → Inquiries & Feature Requests** inside the app or open a [GitHub Issue](https://github.com/samheuk7/callspeak/issues)
 - **Sponsor**: [💖 GitHub Sponsors (samheuk7)](https://github.com/sponsors/samheuk7) · [☕ Buy Me a Coffee (sanbeom)](https://buymeacoffee.com/sanbeom) — Your sponsorship directly helps cover ongoing development costs and supports accessibility improvements for CallSpeak. *(Also accessible inside **Settings → Support CallSpeak** in the app.)*
-- **License**: [LICENSE](LICENSE) — All Rights Reserved (Prior Permission Required to use, modify, or share)
+- **License**: [MIT License](LICENSE) — free to use, modify, and distribute. Third-party component licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

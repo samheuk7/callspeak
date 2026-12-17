@@ -87,6 +87,9 @@ Coffee : https://buymeacoffee.com/sanbeom
 EOF
 
 echo "[2/4] Creating portable .tar.gz archive (with 1-click install-deps.sh)..."
+cp "$ROOT_DIR/LICENSE" "$APP_DIR/LICENSE.txt"
+cp "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_DIR/THIRD_PARTY_NOTICES.md"
+
 tar -C "$DIST_DIR" -czf "$TAR_PATH" "$APP_NAME"
 
 echo "[3/4] Creating All-in-One Debian/Ubuntu .deb installer package..."

@@ -1028,7 +1028,7 @@ struct MainView: View {
 
                 HStack {
                     Spacer()
-                    Text(t("CallSpeak · 개발자 김태범 (All Rights Reserved)", "CallSpeak · Developer TaeBeom Kim (All Rights Reserved)"))
+                    Text(t("CallSpeak · 개발자 김태범 (MIT License)", "CallSpeak · Developer TaeBeom Kim (MIT License)"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(theme.textMuted)
                     Spacer()
