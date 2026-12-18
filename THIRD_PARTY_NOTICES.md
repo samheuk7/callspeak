@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Third-Party Notices / 서드파티 고지
 
 CallSpeak itself is released under the [MIT License](LICENSE). The Windows and Linux
@@ -39,21 +38,25 @@ These are installed by the user or the system package manager and run as separat
 | espeak-ng (Linux speech synthesis, called as a separate program) | GPL-3.0 | Linux distribution packages, https://github.com/espeak-ng/espeak-ng |
 | PipeWire / PulseAudio utilities (Linux) | MIT / LGPL-2.1 | Linux distribution packages |
 
-The macOS app uses only Apple system frameworks (AVFoundation, Speech, CoreAudio,
-ScreenCaptureKit, SwiftUI, AppKit) and bundles no third-party code.
-=======
-# Third-Party Notices — Offline Live Captions
+The macOS app otherwise uses only Apple system frameworks (AVFoundation, Speech, CoreAudio,
+ScreenCaptureKit, SwiftUI, AppKit). The only third-party code it bundles is the offline
+live-caption engine listed below.
 
-CallSpeak's offline live captions (Intel macOS, Windows, Linux) bundle the following
-components. They are downloaded by `scripts/fetch-stt-models.sh` / `.ps1` at packaging time.
+## Offline live captions
 
-| Component | Used for | License |
-|---|---|---|
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v2.0.4 (Python wheel, macOS C API dylib) | Speech recognition / VAD runtime | Apache-2.0 |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (bundled with sherpa-onnx) | Neural network inference | MIT |
-| [Silero VAD](https://github.com/snakers4/silero-vad) (`silero_vad.onnx`) | Speech segmentation | MIT |
-| [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) int8 ONNX, sherpa-onnx export `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17` | Korean / English speech recognition | [FunASR Model Open Source License](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) (not an OSI license; attribution required — review before commercial distribution) |
-| [SoundCard](https://github.com/bastibe/SoundCard) | System-audio (loopback) capture on Windows / Linux | BSD-3-Clause |
+Intel macOS, Windows and Linux builds bundle an offline speech-recognition engine for live
+captions. The models are downloaded at packaging time by `scripts/fetch-stt-models.sh` /
+`scripts/fetch-stt-models.ps1` (checksums pinned in those scripts); on macOS, whisper.cpp is
+built from source at a pinned release. Apple Silicon Macs use Apple's own speech frameworks.
 
-The SenseVoice model's own `LICENSE` file is shipped next to the model in `models/sensevoice/`.
->>>>>>> 3a83822 (Add offline live captions with sherpa-onnx and SpeechAnalyzer backends)
+Intel macOS · Windows · Linux 빌드에는 오프라인 실시간 자막 엔진이 함께 들어갑니다. 모델은 패키징할 때
+`scripts/fetch-stt-models.*`가 받아 오며(체크섬 고정), Apple Silicon Mac은 Apple 음성 프레임워크를 씁니다.
+
+| Component | Used for | License | Source |
+| --- | --- | --- | --- |
+| whisper.cpp / ggml v1.9.6 (macOS: `libwhisper` and `libggml*` dylibs) | Speech recognition and VAD runtime | MIT | https://github.com/ggml-org/whisper.cpp |
+| pywhispercpp (Windows / Linux; ships its own whisper.cpp build) | Python bindings for whisper.cpp | MIT | https://github.com/absadiki/pywhispercpp |
+| Whisper model weights (`ggml-small.bin` by default), converted to ggml by the whisper.cpp project | Korean / English speech recognition | MIT (OpenAI) | https://github.com/openai/whisper |
+| Silero VAD v6 (`silero_vad.onnx`; macOS uses the ggml conversion shipped with whisper.cpp) | Speech segmentation | MIT | https://github.com/snakers4/silero-vad |
+| ONNX Runtime (Windows / Linux) | Runs the Silero VAD model | MIT | https://github.com/microsoft/onnxruntime |
+| SoundCard (Windows / Linux) | System-audio (loopback) capture | BSD-3-Clause | https://github.com/bastibe/SoundCard |

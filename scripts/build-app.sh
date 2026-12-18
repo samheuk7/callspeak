@@ -11,7 +11,7 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 cd "$ROOT_DIR"
 if [[ "${SKIP_STT_MODELS:-0}" != "1" ]]; then
-    echo "[0/5] Preparing offline live-caption models + sherpa-onnx library..."
+    echo "[0/5] Preparing offline live-caption models + whisper.cpp library..."
     ARCH="$ARCH" bash "$ROOT_DIR/scripts/fetch-stt-models.sh" --macos-libs
 fi
 
@@ -30,15 +30,23 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/MacTTSApp"
 chmod +x "$MACOS_DIR/MacTTSApp"
 
-# Offline live captions (sherpa-onnx SenseVoice + Silero VAD); dlopen'd at runtime, optional.
-if [[ -f "$ROOT_DIR/Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib" && -f "$ROOT_DIR/models/sensevoice/model.int8.onnx" ]]; then
-    mkdir -p "$CONTENTS_DIR/Frameworks" "$RESOURCES_DIR/models/sensevoice"
-    cp "$ROOT_DIR/Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib" "$ROOT_DIR/Vendor/sherpa-onnx/lib/libonnxruntime.dylib" "$CONTENTS_DIR/Frameworks/"
-    cp "$ROOT_DIR/models/silero_vad.onnx" "$RESOURCES_DIR/models/"
-    cp "$ROOT_DIR/models/sensevoice/model.int8.onnx" "$ROOT_DIR/models/sensevoice/tokens.txt" "$ROOT_DIR/models/sensevoice/LICENSE" "$RESOURCES_DIR/models/sensevoice/"
-    echo "Bundled offline caption engine (sherpa-onnx) and models."
+# Offline live captions (whisper.cpp + Whisper + Silero VAD); dlopen'd at runtime, optional.
+WHISPER_LIB_DIR="$ROOT_DIR/Vendor/whisper.cpp/lib"
+WHISPER_MODEL_FILES=()
+if [[ -d "$ROOT_DIR/models/whisper" ]]; then
+    while IFS= read -r f; do WHISPER_MODEL_FILES+=("$f"); done < <(find "$ROOT_DIR/models/whisper" -maxdepth 1 -name 'ggml-*.bin' | sort)
+fi
+if [[ -e "$WHISPER_LIB_DIR/libwhisper.dylib" && -f "$ROOT_DIR/models/ggml-silero-v6.2.0.bin" && ${#WHISPER_MODEL_FILES[@]} -gt 0 ]]; then
+    mkdir -p "$CONTENTS_DIR/Frameworks" "$RESOURCES_DIR/models/whisper"
+    cp -a "$WHISPER_LIB_DIR"/*.dylib "$CONTENTS_DIR/Frameworks/"
+    cp "$ROOT_DIR/models/ggml-silero-v6.2.0.bin" "$RESOURCES_DIR/models/"
+    cp "${WHISPER_MODEL_FILES[@]}" "$RESOURCES_DIR/models/whisper/"
+    echo "Bundled offline caption engine (whisper.cpp) and models."
 else
-    echo "WARNING: sherpa-onnx library/models not found; offline captions will fall back to Apple Speech." >&2
+    echo "WARNING: whisper.cpp library/models not found; offline captions will fall back to Apple Speech." >&2
+fi
+if [[ -f "$ROOT_DIR/THIRD_PARTY_NOTICES.md" ]]; then
+    cp "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$RESOURCES_DIR/"
 fi
 
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
