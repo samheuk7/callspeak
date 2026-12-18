@@ -37,7 +37,7 @@ try {
         & (Join-Path $RootDir "scripts\fetch-stt-models.ps1")
         pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop `
             --add-data "models;models" `
-            --collect-all sherpa_onnx --collect-all soundcard `
+            --collect-all pywhispercpp --hidden-import _pywhispercpp --collect-all onnxruntime --collect-all soundcard `
             desktop\callspeak\__main__.py
     } else {
         Write-Host "[1/4] Using existing build in $AppDir" -ForegroundColor Yellow

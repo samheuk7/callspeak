@@ -150,7 +150,7 @@ public final class LiveCaptionEngine {
     private var lastCommittedAt: Date = .distantPast
     private var watchdogTimer: Timer?
 
-    /// Streaming backend (macOS 26 SpeechAnalyzer or offline sherpa-onnx). nil when using SFSpeechRecognizer.
+    /// Streaming backend (macOS 26 SpeechAnalyzer or offline whisper.cpp). nil when using SFSpeechRecognizer.
     private var analyzerBackend: CaptionStreamingBackend?
     private var analyzerFinalizedText = ""
     private var analyzerVolatileText = ""
@@ -159,7 +159,7 @@ public final class LiveCaptionEngine {
     /// Commit long uninterrupted speech (e.g. ARS prompts) into the log once finalized text grows this long.
     private let analyzerMaxPendingCharacters = 140
 
-    /// Which recognizer is active: "SpeechAnalyzer", "sherpa-onnx SenseVoice" or "SFSpeechRecognizer".
+    /// Which recognizer is active: "SpeechAnalyzer", "whisper.cpp Whisper" or "SFSpeechRecognizer".
     public private(set) var activeRecognizerName: String = ""
     private var usingAnalyzer: Bool { analyzerBackend != nil }
 
@@ -270,9 +270,9 @@ public final class LiveCaptionEngine {
         // Prefer the macOS 26 SpeechAnalyzer with the system's on-device language model.
         // It keeps one continuous session, which recognizes uninterrupted machine voices (ARS/IVR)
         // far better than SFSpeechRecognizer's 48s / 2.6s task rotation. Falls back automatically.
-        // Engine order: macOS 26 SpeechAnalyzer -> offline sherpa-onnx SenseVoice -> SFSpeechRecognizer.
-        // Override for testing: `defaults write io.github.samheuk7.callspeak captionEngine sherpa`
-        // (values: auto | apple | sherpa | sfspeech) or the CALLSPEAK_CAPTION_ENGINE env var.
+        // Engine order: macOS 26 SpeechAnalyzer -> offline whisper.cpp (Whisper) -> SFSpeechRecognizer.
+        // Override for testing: `defaults write io.github.samheuk7.callspeak captionEngine whisper`
+        // (values: auto | apple | whisper | sfspeech) or the CALLSPEAK_CAPTION_ENGINE env var.
         let preference = Self.captionEnginePreference()
         var analyzerStarted = false
         if preference == "auto" || preference == "apple" {
@@ -281,8 +281,8 @@ public final class LiveCaptionEngine {
                 guard requestID == startRequestID else { return }
             }
         }
-        if !analyzerStarted && (preference == "auto" || preference == "sherpa") {
-            analyzerStarted = await startSherpaBackend(language: language, requestID: requestID)
+        if !analyzerStarted && (preference == "auto" || preference == "whisper") {
+            analyzerStarted = await startWhisperBackend(language: language, requestID: requestID)
             guard requestID == startRequestID else { return }
         }
 
@@ -511,21 +511,21 @@ public final class LiveCaptionEngine {
             ?? UserDefaults.standard.string(forKey: "captionEngine")
             ?? "auto"
         let value = raw.lowercased()
-        return ["auto", "apple", "sherpa", "sfspeech"].contains(value) ? value : "auto"
+        return ["auto", "apple", "whisper", "sfspeech"].contains(value) ? value : "auto"
     }
 
-    /// Offline SenseVoice + Silero VAD (sherpa-onnx). Loading the ~230 MB model takes a moment,
+    /// Offline Whisper + Silero VAD (whisper.cpp). Loading the ~470 MB model takes a moment,
     /// so it is done off the main actor.
-    private func startSherpaBackend(language: CaptionLanguage, requestID: UInt64) async -> Bool {
-        guard SherpaOnnxCaptionBackend.isBundled else { return false }
+    private func startWhisperBackend(language: CaptionLanguage, requestID: UInt64) async -> Bool {
+        guard WhisperCaptionBackend.isBundled else { return false }
         let lang = language == .english ? "en" : "ko"
         let handler: @Sendable (CaptionBackendEvent) -> Void = { [weak self] event in
             Task { @MainActor [weak self] in
                 self?.handleAnalyzerEvent(event, requestID: requestID)
             }
         }
-        let backend: SherpaOnnxCaptionBackend? = await Task.detached(priority: .userInitiated) {
-            SherpaOnnxCaptionBackend(language: lang, onEvent: handler)
+        let backend: WhisperCaptionBackend? = await Task.detached(priority: .userInitiated) {
+            WhisperCaptionBackend(language: lang, onEvent: handler)
         }.value
         guard let backend else { return false }
         guard requestID == startRequestID else {
@@ -536,8 +536,8 @@ public final class LiveCaptionEngine {
         analyzerFinalizedText = ""
         analyzerVolatileText = ""
         audioBridge.setAnalyzerBackend(backend)
-        activeRecognizerName = "sherpa-onnx SenseVoice"
-        NSLog("[CallSpeak] Live captions using offline sherpa-onnx SenseVoice (%@)", lang)
+        activeRecognizerName = "whisper.cpp Whisper"
+        NSLog("[CallSpeak] Live captions using offline whisper.cpp Whisper (%@)", lang)
         return true
     }
 

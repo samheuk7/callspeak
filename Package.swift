@@ -12,15 +12,15 @@ let package = Package(
         .executable(name: "MacTTSApp", targets: ["MacTTSApp"])
     ],
     targets: [
-        // Header-only C module exposing the sherpa-onnx C API types.
-        // The dylib is dlopen'd at runtime (see SherpaOnnxCaptionBackend), so nothing is linked here.
+        // Small C wrapper over whisper.cpp (headers in Sources/CWhisper/whisper match the bundled
+        // library). libwhisper.dylib is dlopen'd at runtime (see WhisperCaptionBackend), so nothing is linked here.
         .target(
-            name: "CSherpaOnnx",
-            path: "Sources/CSherpaOnnx"
+            name: "CWhisper",
+            path: "Sources/CWhisper"
         ),
         .target(
             name: "MacTTSCore",
-            dependencies: ["CSherpaOnnx"],
+            dependencies: ["CWhisper"],
             path: "Sources/MacTTSCore",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),

@@ -36,7 +36,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" || ! -x "$APP_DIR/${APP_NAME}" ]]; then
     bash "$ROOT_DIR/scripts/fetch-stt-models.sh"
     pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop \
         --add-data "models:models" \
-        --collect-all sherpa_onnx --collect-all soundcard \
+        --collect-all pywhispercpp --hidden-import _pywhispercpp --collect-all onnxruntime --collect-all soundcard \
         desktop/callspeak/__main__.py
 else
     echo "[1/4] Using existing build in $APP_DIR"

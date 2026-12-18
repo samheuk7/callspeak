@@ -3,11 +3,9 @@
 Layout (inside any of the candidate roots below):
 
     models/
-      silero_vad.onnx
-      sensevoice/
-        model.int8.onnx
-        tokens.txt
-        LICENSE
+      silero_vad.onnx            Silero VAD (speech segmentation, ONNX Runtime)
+      whisper/
+        ggml-small.bin           Whisper model in whisper.cpp (ggml) format
 
 The models are bundled into the installers by scripts/fetch-stt-models.(sh|ps1);
 they are too large to commit to git.
@@ -20,11 +18,17 @@ import os
 from pathlib import Path
 import sys
 
+# Preferred Whisper models, best first. Any other ggml-*.bin in models/whisper/ is used as a fallback.
+PREFERRED_WHISPER_MODELS = (
+    "ggml-large-v3-turbo-q5_0.bin",
+    "ggml-small.bin",
+    "ggml-base.bin",
+)
+
 
 @dataclass(frozen=True)
 class CaptionModelPaths:
     asr_model: Path
-    tokens: Path
     vad_model: Path
 
     @property
@@ -54,11 +58,23 @@ def candidate_model_roots() -> list[Path]:
     return roots
 
 
+def find_whisper_model(whisper_dir: Path) -> Path | None:
+    if not whisper_dir.is_dir():
+        return None
+    for name in PREFERRED_WHISPER_MODELS:
+        candidate = whisper_dir / name
+        if candidate.is_file():
+            return candidate
+    others = sorted(p for p in whisper_dir.glob("ggml-*.bin") if p.is_file())
+    return others[0] if others else None
+
+
 def find_caption_models() -> CaptionModelPaths | None:
     for root in candidate_model_roots():
-        asr = root / "sensevoice" / "model.int8.onnx"
-        tokens = root / "sensevoice" / "tokens.txt"
         vad = root / "silero_vad.onnx"
-        if asr.is_file() and tokens.is_file() and vad.is_file():
-            return CaptionModelPaths(asr_model=asr, tokens=tokens, vad_model=vad)
+        if not vad.is_file():
+            continue
+        asr = find_whisper_model(root / "whisper")
+        if asr is not None:
+            return CaptionModelPaths(asr_model=asr, vad_model=vad)
     return None

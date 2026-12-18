@@ -3,20 +3,23 @@
 Pipeline (all on-device, no network):
     audio source (loopback / input device)
       -> mono -> 16 kHz resample -> DialogueEnhancer (Strix-derived boost)
-      -> Silero VAD (speech segmentation)
-      -> SenseVoice (Korean/English ASR via sherpa-onnx)
+      -> Silero VAD (speech segmentation, ONNX Runtime)
+      -> Whisper (Korean/English ASR via whisper.cpp, pywhispercpp binding)
 
-SenseVoice is a non-streaming model, so live feedback comes from re-decoding the
-in-progress speech segment about once a second (partial text); the full segment is
-decoded once more when the speaker pauses (final text). It stays accurate on
-narrow-band telephone / ARS audio, where the streaming Korean zipformer returned nothing.
+Whisper is a non-streaming model, so live feedback comes from re-decoding the
+in-progress speech segment every PARTIAL_INTERVAL_S seconds (partial text, with a reduced
+audio context so it stays fast on CPU); the full segment is decoded once more with the full
+context when the speaker pauses (final text).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
+import os
 import platform
 import queue
+import re
 import threading
 import time
 from typing import Callable
@@ -29,6 +32,41 @@ from .stt_models import CaptionModelPaths, find_caption_models
 LOOPBACK_SOURCE_ID = "__system_loopback__"
 
 ARS_FILLER_ONLY = {"", ".", ",", "?", "!", "음", "어", "아", "네.", "음."}
+
+# Phrases Whisper tends to produce from noise or music (learned from video subtitles).
+# Compared after removing spaces and punctuation, and only as the whole result.
+WHISPER_HALLUCINATIONS = {
+    "시청해주셔서감사합니다",
+    "시청해주셔서고맙습니다",
+    "구독과좋아요부탁드립니다",
+    "구독과좋아요알림설정부탁드립니다",
+    "다음영상에서만나요",
+    "thankyouforwatching",
+    "thanksforwatching",
+    "pleasesubscribe",
+    "subtitlesbytheamaraorgcommunity",
+}
+_BRACKETED = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+")
+_NORMALIZE = re.compile(r"[\s.,!?~'\"·…-]+")
+
+
+def clean_whisper_text(raw: str) -> str:
+    """Joins whitespace, drops [BLANK_AUDIO]/(음악)-style tags and known noise hallucinations."""
+    text = _BRACKETED.sub(" ", raw)
+    text = " ".join(text.split()).strip()
+    if text in ARS_FILLER_ONLY:
+        return ""
+    key = _NORMALIZE.sub("", text).lower()
+    if not key or key in WHISPER_HALLUCINATIONS or key.startswith("mbc뉴스"):
+        return ""
+    return text
+
+
+def partial_audio_context(num_samples: int, sample_rate: int = TARGET_SAMPLE_RATE) -> int:
+    """Encoder context for a partial decode: ~50 frames per second of audio plus headroom.
+    Whisper pads every input to 30 s (1500 frames); a shorter context makes partials far cheaper."""
+    frames = int(math.ceil(num_samples / sample_rate * 50.0)) + 128
+    return min(1500, max(256, frames))
 
 
 @dataclass(frozen=True)
@@ -54,11 +92,55 @@ def _soundcard_available() -> bool:
         return False
 
 
+def default_num_threads() -> int:
+    cpus = os.cpu_count() or 4
+    return max(2, min(4, cpus // 2))
+
+
+class WhisperRecognizer:
+    """whisper.cpp through the pywhispercpp binding. Not thread-safe: use from one worker thread."""
+
+    def __init__(self, model_path: str, language: str, num_threads: int) -> None:
+        from pywhispercpp.model import Model
+
+        self.language = language
+        self._model = Model(
+            model_path,
+            redirect_whispercpp_logs_to=None,
+            n_threads=num_threads,
+            language=language,
+            translate=False,
+            no_context=True,
+            no_timestamps=True,
+            single_segment=True,
+            print_progress=False,
+            print_realtime=False,
+            print_timestamps=False,
+            print_special=False,
+            suppress_blank=True,
+            suppress_nst=True,
+        )
+
+    def transcribe(self, samples: np.ndarray, partial: bool) -> str:
+        audio = np.ascontiguousarray(samples, dtype=np.float32)
+        # Partials: short encoder context and no temperature fallback, so they stay quick.
+        # Finals: full 30 s context with Whisper's usual fallback for the best text.
+        segments = self._model.transcribe(
+            audio,
+            language=self.language,
+            audio_ctx=partial_audio_context(audio.size) if partial else 0,
+            temperature_inc=0.0 if partial else 0.2,
+        )
+        return "".join(seg.text for seg in segments)
+
+
 class CaptionEngine:
     """Thread-based live caption engine. Callbacks are invoked from a worker thread."""
 
-    PARTIAL_INTERVAL_S = 0.9
-    MIN_PARTIAL_AUDIO_S = 0.5
+    PARTIAL_INTERVAL_S = 1.5
+    MIN_PARTIAL_AUDIO_S = 1.0
+    # Skip partial decodes while this many audio blocks (~50 ms each) wait, so a slow CPU catches up.
+    MAX_BACKLOG_FOR_PARTIAL = 8
 
     def __init__(
         self,
@@ -68,7 +150,7 @@ class CaptionEngine:
         on_level: Callable[[float], None] | None = None,
         on_error: Callable[[str], None] | None = None,
         language: str = "ko",
-        num_threads: int = 2,
+        num_threads: int | None = None,
         models: CaptionModelPaths | None = None,
     ) -> None:
         self.on_partial = on_partial
@@ -76,7 +158,7 @@ class CaptionEngine:
         self.on_level = on_level or (lambda _lv: None)
         self.on_error = on_error or (lambda _msg: None)
         self.language = language
-        self.num_threads = num_threads
+        self.num_threads = num_threads or default_num_threads()
         self.models = models
 
         self._recognizer = None
@@ -93,33 +175,28 @@ class CaptionEngine:
         return find_caption_models() is not None
 
     def _load_models(self) -> None:
-        import sherpa_onnx
-
         paths = self.models or find_caption_models()
-        if paths is None:
+        if paths is None and (self._recognizer is None or self._vad is None):
             raise RuntimeError(
                 "자막 인식 모델을 찾을 수 없습니다. 설치 파일을 다시 설치하거나 "
                 "scripts/fetch-stt-models 스크립트로 models 폴더를 준비해 주세요."
             )
         self.models = paths
         if self._recognizer is None:
-            self._recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
-                model=str(paths.asr_model),
-                tokens=str(paths.tokens),
-                num_threads=self.num_threads,
-                language=self.language,
-                use_itn=True,
+            self._recognizer = WhisperRecognizer(str(paths.asr_model), self.language, self.num_threads)
+        if self._vad is None:
+            from .vad import StreamingVad
+
+            self._vad = StreamingVad(
+                paths.vad_model,
+                threshold=0.45,
+                min_silence=0.45,
+                min_speech=0.25,
+                max_speech=12.0,
+                pad=0.1,
             )
-        cfg = sherpa_onnx.VadModelConfig()
-        cfg.silero_vad.model = str(paths.vad_model)
-        cfg.silero_vad.threshold = 0.45
-        cfg.silero_vad.min_silence_duration = 0.45
-        cfg.silero_vad.min_speech_duration = 0.25
-        cfg.silero_vad.max_speech_duration = 12.0
-        cfg.silero_vad.window_size = 512
-        cfg.sample_rate = TARGET_SAMPLE_RATE
-        cfg.num_threads = 1
-        self._vad = sherpa_onnx.VoiceActivityDetector(cfg, buffer_size_in_seconds=60)
+        else:
+            self._vad.reset()
 
     # ---------------------------------------------------------------- control
 
@@ -202,7 +279,6 @@ class CaptionEngine:
         vad = self._vad
         self._resampler: StreamingResampler | None = None
         self._enhancer = DialogueEnhancer()
-        self._pending = np.zeros(0, dtype=np.float32)
         self._last_partial_at = 0.0
         self._last_partial_text = ""
         self._last_level_at = 0.0
@@ -218,20 +294,15 @@ class CaptionEngine:
 
         # Flush whatever is still being spoken when captions are stopped.
         try:
-            vad.flush()
-            while not vad.empty():
-                seg = np.asarray(vad.front.samples, dtype=np.float32)
-                vad.pop()
-                text = self._decode(seg)
+            for seg in vad.flush():
+                text = self._decode(seg, partial=False)
                 if text:
                     self.on_final(text)
-            vad.reset()
         except Exception:
             pass
         self.on_partial("")
 
     def _process_block(self, vad, samples: np.ndarray, rate: float) -> None:
-        window = 512
         if self._resampler is None or self._resampler.input_rate != rate:
             self._resampler = StreamingResampler(rate)
         audio = self._enhancer.process(self._resampler.process(samples))
@@ -243,50 +314,32 @@ class CaptionEngine:
             self._last_level_at = now
             self.on_level(float(min(1.0, np.sqrt(np.mean(samples * samples)) * 4.0)))
 
-        pending = np.concatenate([self._pending, audio])
-        offset = 0
-        while pending.size - offset >= window:
-            vad.accept_waveform(pending[offset:offset + window])
-            offset += window
-            while not vad.empty():
-                seg = np.asarray(vad.front.samples, dtype=np.float32)
-                vad.pop()
-                text = self._decode(seg)
-                self._last_partial_text = ""
-                if text:
-                    self.on_final(text)
-                else:
-                    self.on_partial("")
-        self._pending = pending[offset:]
+        for seg in vad.accept_waveform(audio):
+            text = self._decode(seg, partial=False)
+            self._last_partial_text = ""
+            self._last_partial_at = time.monotonic()
+            if text:
+                self.on_final(text)
+            else:
+                self.on_partial("")
 
-        if vad.is_speech_detected() and now - self._last_partial_at >= self.PARTIAL_INTERVAL_S:
-            current = self._current_segment(vad)
+        if (
+            vad.is_speech_detected()
+            and now - self._last_partial_at >= self.PARTIAL_INTERVAL_S
+            and self._queue.qsize() <= self.MAX_BACKLOG_FOR_PARTIAL
+        ):
+            current = vad.current_segment()
             if current is not None and current.size >= self.MIN_PARTIAL_AUDIO_S * TARGET_SAMPLE_RATE:
                 self._last_partial_at = now
-                text = self._decode(current)
+                text = self._decode(current, partial=True)
                 if text and text != self._last_partial_text:
                     self._last_partial_text = text
                     self.on_partial(text)
 
-    @staticmethod
-    def _current_segment(vad) -> np.ndarray | None:
-        try:
-            seg = vad.current_segment
-            samples = getattr(seg, "samples", None)
-            if samples is None:
-                return None
-            return np.asarray(samples, dtype=np.float32)
-        except Exception:
-            return None
-
-    def _decode(self, samples: np.ndarray) -> str:
-        stream = self._recognizer.create_stream()
-        stream.accept_waveform(TARGET_SAMPLE_RATE, np.ascontiguousarray(samples, dtype=np.float32))
-        self._recognizer.decode_stream(stream)
-        text = " ".join(stream.result.text.split()).strip()
-        if text in ARS_FILLER_ONLY:
+    def _decode(self, samples: np.ndarray, partial: bool) -> str:
+        if samples.size == 0:
             return ""
-        return text
+        return clean_whisper_text(self._recognizer.transcribe(samples, partial=partial))
 
 
 # ==================================================================== capture

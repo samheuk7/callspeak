@@ -18,6 +18,8 @@ from callspeak.settings_store import SettingsStore
 from callspeak.transcript import CAPTION_LABEL, TranscriptEntry, default_transcript_filename, format_transcript_text
 from callspeak.dsp import DialogueEnhancer, StreamingResampler
 from callspeak import stt_models
+from callspeak.caption_engine import CaptionEngine, clean_whisper_text, partial_audio_context
+from callspeak.vad import SpeechSegmenter
 import numpy as np
 
 
@@ -175,8 +177,8 @@ class LiveCaptionCoreTests(unittest.TestCase):
     def test_caption_models_found_via_env_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "sensevoice").mkdir()
-            for f in ("sensevoice/model.int8.onnx", "sensevoice/tokens.txt", "silero_vad.onnx"):
+            (root / "whisper").mkdir()
+            for f in ("whisper/ggml-base.bin", "whisper/ggml-small.bin", "silero_vad.onnx"):
                 (root / f).write_bytes(b"x")
             old = os.environ.get("CALLSPEAK_MODELS_DIR")
             os.environ["CALLSPEAK_MODELS_DIR"] = tmp
@@ -189,6 +191,106 @@ class LiveCaptionCoreTests(unittest.TestCase):
                     os.environ["CALLSPEAK_MODELS_DIR"] = old
             self.assertIsNotNone(found)
             self.assertEqual(found.vad_model, root / "silero_vad.onnx")
+            # small is preferred over base when both are present
+            self.assertEqual(found.asr_model, root / "whisper" / "ggml-small.bin")
+
+    def test_caption_models_missing_whisper_model(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "silero_vad.onnx").write_bytes(b"x")
+            self.assertIsNone(stt_models.find_whisper_model(Path(tmp)))
+
+    def test_speech_segmenter_emits_utterance_after_pause(self) -> None:
+        seg = SpeechSegmenter(pad=0.064)  # 2 windows of pre-roll / tail
+        win = lambda v: np.full(512, v, dtype=np.float32)  # noqa: E731
+        out: list[np.ndarray] = []
+        for _ in range(5):
+            out += seg.accept(win(0.0), 0.05)
+        self.assertFalse(seg.is_speech)
+        for _ in range(20):
+            out += seg.accept(win(1.0), 0.9)
+        self.assertTrue(seg.is_speech)
+        self.assertIsNotNone(seg.current_segment())
+        for _ in range(30):
+            out += seg.accept(win(0.0), 0.05)
+        self.assertFalse(seg.is_speech)
+        self.assertEqual(len(out), 1)
+        # 2 pre-roll windows + 20 speech windows + 2 trailing windows
+        self.assertEqual(out[0].size, 24 * 512)
+
+    def test_speech_segmenter_ignores_short_blips_and_splits_long_speech(self) -> None:
+        win = np.ones(512, dtype=np.float32)
+        seg = SpeechSegmenter()
+        out = seg.accept(win, 0.9)
+        for _ in range(30):
+            out += seg.accept(win * 0, 0.0)
+        self.assertEqual(out, [])
+
+        seg = SpeechSegmenter(max_speech=1.0)
+        out = []
+        for _ in range(70):
+            out += seg.accept(win, 0.9)
+        self.assertGreaterEqual(len(out), 2)
+        self.assertTrue(seg.is_speech)
+        self.assertEqual(len(seg.flush()), 1)
+
+    def test_clean_whisper_text_drops_tags_and_hallucinations(self) -> None:
+        self.assertEqual(clean_whisper_text("  상담원 연결은   0번 "), "상담원 연결은 0번")
+        self.assertEqual(clean_whisper_text("[BLANK_AUDIO]"), "")
+        self.assertEqual(clean_whisper_text("(음악)"), "")
+        self.assertEqual(clean_whisper_text("시청해 주셔서 감사합니다."), "")
+        self.assertEqual(clean_whisper_text("Thank you for watching!"), "")
+        self.assertEqual(clean_whisper_text("감사합니다."), "감사합니다.")
+
+    def test_partial_audio_context_is_bounded(self) -> None:
+        self.assertEqual(partial_audio_context(16_000), 256)
+        self.assertEqual(partial_audio_context(16_000 * 5), 378)
+        self.assertEqual(partial_audio_context(16_000 * 40), 1500)
+
+    def test_caption_engine_turns_segments_into_captions(self) -> None:
+        class FakeRecognizer:
+            def __init__(self) -> None:
+                self.calls: list[tuple[int, bool]] = []
+
+            def transcribe(self, samples: np.ndarray, partial: bool) -> str:
+                self.calls.append((samples.size, partial))
+                return "[BLANK_AUDIO]" if samples.size < 1000 else "안녕하세요"
+
+        class FakeVad:
+            def __init__(self) -> None:
+                self.blocks = 0
+
+            def accept_waveform(self, samples: np.ndarray) -> list[np.ndarray]:
+                self.blocks += 1
+                if self.blocks == 3:
+                    return [np.zeros(500, dtype=np.float32), np.zeros(16_000, dtype=np.float32)]
+                return []
+
+            def is_speech_detected(self) -> bool:
+                return False
+
+            def current_segment(self) -> np.ndarray | None:
+                return None
+
+            def flush(self) -> list[np.ndarray]:
+                return [np.zeros(8_000, dtype=np.float32)]
+
+            def reset(self) -> None:
+                self.blocks = 0
+
+        finals: list[str] = []
+        partials: list[str] = []
+        engine = CaptionEngine(on_partial=partials.append, on_final=finals.append)
+        recognizer = FakeRecognizer()
+        engine._recognizer = recognizer
+        engine._vad = FakeVad()
+        engine._running.set()
+        for _ in range(4):
+            engine._queue.put((np.zeros(800, dtype=np.float32), 16_000.0))
+        engine._queue.put(None)
+        engine._process_loop()
+        self.assertEqual(finals, ["안녕하세요", "안녕하세요"])
+        self.assertEqual(recognizer.calls, [(500, False), (16_000, False), (8_000, False)])
+        self.assertEqual(partials[-1], "")
 
     def test_transcript_uses_caption_label(self) -> None:
         entry = TranscriptEntry(text="상담원 연결은 0번", output_mode=OutputMode.LOCAL_PREVIEW, label=CAPTION_LABEL)
