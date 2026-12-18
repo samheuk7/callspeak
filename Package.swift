@@ -12,8 +12,15 @@ let package = Package(
         .executable(name: "MacTTSApp", targets: ["MacTTSApp"])
     ],
     targets: [
+        // Header-only C module exposing the sherpa-onnx C API types.
+        // The dylib is dlopen'd at runtime (see SherpaOnnxCaptionBackend), so nothing is linked here.
+        .target(
+            name: "CSherpaOnnx",
+            path: "Sources/CSherpaOnnx"
+        ),
         .target(
             name: "MacTTSCore",
+            dependencies: ["CSherpaOnnx"],
             path: "Sources/MacTTSCore",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),

@@ -12,6 +12,10 @@ __pycache__/
 *.egg-info/
 dist/
 .venv/
+
+# Offline live-caption models & sherpa-onnx libraries (fetched by scripts/fetch-stt-models.*)
+models/
+Vendor/
 venv/
 
 # macOS Metadata

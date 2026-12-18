@@ -11,6 +11,10 @@ class TranscriptEntry:
     text: str
     output_mode: OutputMode
     timestamp: datetime = field(default_factory=datetime.now)
+    label: str | None = None  # e.g. "상대방 · 실시간 자막"; defaults to the output mode title
+
+
+CAPTION_LABEL = "상대방 · 실시간 자막"
 
 
 def format_transcript_text(entries: list[TranscriptEntry], exported_at: datetime | None = None) -> str:
@@ -24,7 +28,7 @@ def format_transcript_text(entries: list[TranscriptEntry], exported_at: datetime
         "",
     ]
     for entry in entries:
-        lines.append(f"[{entry.timestamp.strftime('%H:%M:%S')}] ({entry.output_mode.title})")
+        lines.append(f"[{entry.timestamp.strftime('%H:%M:%S')}] ({entry.label or entry.output_mode.title})")
         lines.append(entry.text)
         lines.append("")
     return "\n".join(lines)

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Third-Party Notices / 서드파티 고지
 
 CallSpeak itself is released under the [MIT License](LICENSE). The Windows and Linux
@@ -40,3 +41,19 @@ These are installed by the user or the system package manager and run as separat
 
 The macOS app uses only Apple system frameworks (AVFoundation, Speech, CoreAudio,
 ScreenCaptureKit, SwiftUI, AppKit) and bundles no third-party code.
+=======
+# Third-Party Notices — Offline Live Captions
+
+CallSpeak's offline live captions (Intel macOS, Windows, Linux) bundle the following
+components. They are downloaded by `scripts/fetch-stt-models.sh` / `.ps1` at packaging time.
+
+| Component | Used for | License |
+|---|---|---|
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v2.0.4 (Python wheel, macOS C API dylib) | Speech recognition / VAD runtime | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (bundled with sherpa-onnx) | Neural network inference | MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad) (`silero_vad.onnx`) | Speech segmentation | MIT |
+| [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) int8 ONNX, sherpa-onnx export `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17` | Korean / English speech recognition | [FunASR Model Open Source License](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) (not an OSI license; attribution required — review before commercial distribution) |
+| [SoundCard](https://github.com/bastibe/SoundCard) | System-audio (loopback) capture on Windows / Linux | BSD-3-Clause |
+
+The SenseVoice model's own `LICENSE` file is shipped next to the model in `models/sensevoice/`.
+>>>>>>> 3a83822 (Add offline live captions with sherpa-onnx and SpeechAnalyzer backends)

@@ -34,7 +34,11 @@ try {
         Write-Host "[1/4] Building standalone CallSpeak.exe with PyInstaller..." -ForegroundColor Yellow
         python -m pip install --upgrade pip
         pip install -r (Join-Path $RootDir "desktop\requirements.txt") pyinstaller
-        pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop desktop\callspeak\__main__.py
+        & (Join-Path $RootDir "scripts\fetch-stt-models.ps1")
+        pyinstaller --noconfirm --clean --windowed --name CallSpeak --paths desktop `
+            --add-data "models;models" `
+            --collect-all sherpa_onnx --collect-all soundcard `
+            desktop\callspeak\__main__.py
     } else {
         Write-Host "[1/4] Using existing build in $AppDir" -ForegroundColor Yellow
     }

@@ -31,12 +31,13 @@ from PySide6.QtWidgets import (
 from . import __app_name__, __author__, __version__
 from .audio_devices import AudioDeviceManager
 from .audio_router import CrossPlatformAudioRouter
+from .caption_engine import LOOPBACK_SOURCE_ID, CaptionEngine, caption_source_options
 from .chunker import TextChunker
 from .feedback_guard import FeedbackGuard
 from .linux_virtual_mic import LinuxVirtualMicManager
 from .models import AppSettings, AudioDeviceInfo, OutputMode, QuickPhrase, VoiceInfo
 from .settings_store import SettingsStore
-from .transcript import TranscriptEntry, default_transcript_filename, format_transcript_text
+from .transcript import CAPTION_LABEL, TranscriptEntry, default_transcript_filename, format_transcript_text
 from .tts_engine import OfflineTTSEngine
 
 APPLE_QSS = """
@@ -194,6 +195,10 @@ class BridgeSignals(QObject):
     mic_level_changed = Signal(int)
     playback_error = Signal(str)
     queue_updated = Signal()
+    caption_partial = Signal(str)
+    caption_final = Signal(str)
+    caption_level = Signal(int)
+    caption_error = Signal(str)
 
 
 class CallSpeakWindow(QMainWindow):
@@ -228,6 +233,13 @@ class CallSpeakWindow(QMainWindow):
         self._is_paused = False
         self._settings_expanded = False
         self._loading_ui = True
+
+        self.caption_engine = CaptionEngine(
+            on_partial=self.signals.caption_partial.emit,
+            on_final=self.signals.caption_final.emit,
+            on_level=lambda lv: self.signals.caption_level.emit(int(lv * 100)),
+            on_error=self.signals.caption_error.emit,
+        )
 
         self.router.on_tts_level = lambda lv: self.signals.tts_level_changed.emit(int(lv * 100))
         self.router.on_mic_level = lambda lv: self.signals.mic_level_changed.emit(int(lv * 100))
@@ -288,6 +300,36 @@ class CallSpeakWindow(QMainWindow):
         ws_layout = QVBoxLayout(workspace)
         ws_layout.setContentsMargins(18, 16, 18, 16)
         ws_layout.setSpacing(12)
+
+        # --- Live Captions (offline, on-device) ---
+        caption_card = QFrame(objectName="Card")
+        cc = QVBoxLayout(caption_card)
+        cc.setContentsMargins(12, 10, 12, 10)
+        cc.setSpacing(6)
+        cap_head = QHBoxLayout()
+        self.caption_title_label = QLabel("상대방 실시간 자막", objectName="SectionTitle")
+        cap_head.addWidget(self.caption_title_label)
+        cap_head.addStretch()
+        self.caption_toggle_btn = QPushButton("자막 시작", objectName="PillButton")
+        self.caption_toggle_btn.clicked.connect(self.toggle_live_captions)
+        cap_head.addWidget(self.caption_toggle_btn)
+        cc.addLayout(cap_head)
+        self.caption_meter = QProgressBar()
+        self.caption_meter.setRange(0, 100)
+        self.caption_meter.setTextVisible(False)
+        self.caption_meter.setMaximumHeight(4)
+        cc.addWidget(self.caption_meter)
+        self.caption_live_label = QLabel("", objectName="MutedText")
+        self.caption_live_label.setWordWrap(True)
+        self.caption_live_label.setMinimumHeight(22)
+        cc.addWidget(self.caption_live_label)
+        self.caption_list = QListWidget()
+        self.caption_list.setMaximumHeight(120)
+        self.caption_list.setWordWrap(True)
+        self.caption_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.caption_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        cc.addWidget(self.caption_list)
+        ws_layout.addWidget(caption_card)
 
         header_row = QHBoxLayout()
         title = QLabel("읽을 문장 입력", objectName="SectionTitle")
@@ -483,6 +525,11 @@ class CallSpeakWindow(QMainWindow):
         self.mic_dev_combo.currentIndexChanged.connect(self._on_settings_changed)
         rc.addWidget(self.mic_dev_combo)
 
+        rc.addWidget(QLabel("실시간 자막 음성 입력 (상대방 소리)", objectName="MutedText"))
+        self.caption_source_combo = QComboBox()
+        self.caption_source_combo.currentIndexChanged.connect(self._on_settings_changed)
+        rc.addWidget(self.caption_source_combo)
+
         self.guard_label = QLabel("", objectName="MutedText")
         self.guard_label.setWordWrap(True)
         rc.addWidget(self.guard_label)
@@ -545,6 +592,10 @@ class CallSpeakWindow(QMainWindow):
         self.signals.tts_level_changed.connect(self.tts_meter.setValue)
         self.signals.playback_error.connect(lambda msg: QMessageBox.warning(self, __app_name__, msg))
         self.signals.queue_updated.connect(self._render_queue)
+        self.signals.caption_partial.connect(self._on_caption_partial)
+        self.signals.caption_final.connect(self._on_caption_final)
+        self.signals.caption_level.connect(self.caption_meter.setValue)
+        self.signals.caption_error.connect(self._on_caption_error)
 
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=lambda: self.speak_input(None))
@@ -637,7 +688,13 @@ class CallSpeakWindow(QMainWindow):
             tag = " [기본]" if d.is_default_input else ""
             self.mic_dev_combo.addItem(f"{d.name}{tag}", d.name)
 
+        self.caption_source_combo.clear()
+        input_names = [d.name for d in self.devices if d.can_input]
+        for opt in caption_source_options(input_names):
+            self.caption_source_combo.addItem(opt.title, opt.id)
+
         self._restore_combo(self.virtual_dev_combo, self.settings.virtual_output_device_name)
+        self._restore_combo(self.caption_source_combo, self.settings.caption_source_id)
         self._restore_combo(self.monitor_dev_combo, self.settings.monitor_output_device_name)
         self._restore_combo(self.mic_dev_combo, self.settings.microphone_input_device_name)
         self._loading_ui = False
@@ -665,7 +722,7 @@ class CallSpeakWindow(QMainWindow):
     def _on_settings_changed(self) -> None:
         if self._loading_ui:
             return
-        self.settings.output_mode = self.mode_combo.currentData() or OutputMode.LOCAL_PREVIEW
+        self.settings.output_mode = OutputMode(self.mode_combo.currentData() or OutputMode.LOCAL_PREVIEW)
         self.settings.selected_voice_id = self.voice_combo.currentData()
         self.settings.rate_multiplier = self.rate_slider.value() / 100.0
         self.settings.tts_volume = self.vol_slider.value() / 100.0
@@ -673,6 +730,7 @@ class CallSpeakWindow(QMainWindow):
         self.settings.virtual_output_device_name = self.virtual_dev_combo.currentData()
         self.settings.monitor_output_device_name = self.monitor_dev_combo.currentData()
         self.settings.microphone_input_device_name = self.mic_dev_combo.currentData()
+        self.settings.caption_source_id = self.caption_source_combo.currentData()
         self.settings.font_size = int(self.font_size_combo.currentData() or 16)
         self.settings.app_language = str(self.lang_combo.currentData() or "ko")
         self._apply_editor_font_size(self.settings.font_size)
@@ -718,6 +776,8 @@ class CallSpeakWindow(QMainWindow):
         self.enqueue_btn.setText("Add to Queue" if is_en else "대기열 추가")
         self.stop_btn.setText("Stop" if is_en else "즉시 정지")
         self.cancel_all_btn.setText("Cancel All" if is_en else "전체 취소")
+        self.caption_title_label.setText("Live Captions (Caller)" if is_en else "상대방 실시간 자막")
+        self._update_caption_button()
         count = len(self.session_transcript)
         if is_en:
             self.save_log_btn.setText(f"Log ({count})" if count else "Log")
@@ -885,7 +945,80 @@ class CallSpeakWindow(QMainWindow):
         self.signals.queue_updated.emit()
         self.stop_speaking()
 
+    # ---------------------------------------------------------------- live captions
+
+    def toggle_live_captions(self) -> None:
+        if self.caption_engine.is_running:
+            self.stop_live_captions()
+        else:
+            self.start_live_captions()
+
+    def start_live_captions(self) -> None:
+        source_id = self.caption_source_combo.currentData()
+        if not source_id:
+            QMessageBox.information(
+                self, __app_name__,
+                "설정 > 통화 오디오 라우팅에서 '실시간 자막 음성 입력'을 먼저 선택해 주세요.",
+            )
+            return
+        device_index = None
+        if source_id != LOOPBACK_SOURCE_ID:
+            dev = self._selected_device(source_id, require_input=True)
+            if dev is None:
+                QMessageBox.warning(self, __app_name__, "선택한 자막 입력 장치를 찾을 수 없습니다. 새로고침 후 다시 선택해 주세요.")
+                return
+            device_index = dev.index
+        self.caption_toggle_btn.setEnabled(False)
+        self.caption_live_label.setText("자막 엔진 준비 중…")
+        QApplication.processEvents()
+        try:
+            self.caption_engine.start(source_id, device_index)
+        except Exception as exc:
+            self.caption_live_label.setText("")
+            QMessageBox.warning(self, __app_name__, str(exc))
+        finally:
+            self.caption_toggle_btn.setEnabled(True)
+        self._update_caption_button()
+        if self.caption_engine.is_running:
+            self.caption_live_label.setText("듣는 중…")
+
+    def stop_live_captions(self) -> None:
+        self.caption_engine.stop()
+        self.caption_meter.setValue(0)
+        self.caption_live_label.setText("")
+        self._update_caption_button()
+
+    def _update_caption_button(self) -> None:
+        is_en = self.settings.app_language == "en"
+        running = self.caption_engine.is_running
+        if is_en:
+            self.caption_toggle_btn.setText("Stop Captions" if running else "Start Captions")
+        else:
+            self.caption_toggle_btn.setText("자막 중지" if running else "자막 시작")
+
+    def _on_caption_partial(self, text: str) -> None:
+        if self.caption_engine.is_running:
+            self.caption_live_label.setText(text or "듣는 중…")
+
+    def _on_caption_final(self, text: str) -> None:
+        if not text:
+            return
+        entry = TranscriptEntry(text=text, output_mode=OutputMode.LOCAL_PREVIEW, label=CAPTION_LABEL)
+        self.session_transcript.append(entry)
+        item = QListWidgetItem(f"[{entry.timestamp.strftime('%H:%M:%S')}] {text}")
+        self.caption_list.addItem(item)
+        while self.caption_list.count() > 200:
+            self.caption_list.takeItem(0)
+        self.caption_list.scrollToBottom()
+        self.caption_live_label.setText("듣는 중…" if self.caption_engine.is_running else "")
+        self._apply_language_labels()
+
+    def _on_caption_error(self, message: str) -> None:
+        self.stop_live_captions()
+        QMessageBox.warning(self, __app_name__, message)
+
     def closeEvent(self, event) -> None:
+        self.caption_engine.stop()
         self.router.stop_all()
         self.linux_mic.teardown()
         super().closeEvent(event)

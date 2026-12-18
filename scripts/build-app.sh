@@ -9,8 +9,13 @@ CONTENTS_DIR="$BUNDLE_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-echo "[1/5] Building ${APP_NAME} for ${ARCH} (Release)..."
 cd "$ROOT_DIR"
+if [[ "${SKIP_STT_MODELS:-0}" != "1" ]]; then
+    echo "[0/5] Preparing offline live-caption models + sherpa-onnx library..."
+    ARCH="$ARCH" bash "$ROOT_DIR/scripts/fetch-stt-models.sh" --macos-libs
+fi
+
+echo "[1/5] Building ${APP_NAME} for ${ARCH} (Release)..."
 TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift build -c release --arch "$ARCH"
 
 BIN_PATH="$(TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift build -c release --arch "$ARCH" --show-bin-path)/MacTTSApp"
@@ -24,6 +29,17 @@ rm -rf "$BUNDLE_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/MacTTSApp"
 chmod +x "$MACOS_DIR/MacTTSApp"
+
+# Offline live captions (sherpa-onnx SenseVoice + Silero VAD); dlopen'd at runtime, optional.
+if [[ -f "$ROOT_DIR/Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib" && -f "$ROOT_DIR/models/sensevoice/model.int8.onnx" ]]; then
+    mkdir -p "$CONTENTS_DIR/Frameworks" "$RESOURCES_DIR/models/sensevoice"
+    cp "$ROOT_DIR/Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib" "$ROOT_DIR/Vendor/sherpa-onnx/lib/libonnxruntime.dylib" "$CONTENTS_DIR/Frameworks/"
+    cp "$ROOT_DIR/models/silero_vad.onnx" "$RESOURCES_DIR/models/"
+    cp "$ROOT_DIR/models/sensevoice/model.int8.onnx" "$ROOT_DIR/models/sensevoice/tokens.txt" "$ROOT_DIR/models/sensevoice/LICENSE" "$RESOURCES_DIR/models/sensevoice/"
+    echo "Bundled offline caption engine (sherpa-onnx) and models."
+else
+    echo "WARNING: sherpa-onnx library/models not found; offline captions will fall back to Apple Speech." >&2
+fi
 
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"

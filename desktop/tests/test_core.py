@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -14,7 +15,10 @@ from callspeak.chunker import TextChunker
 from callspeak.feedback_guard import FeedbackGuard
 from callspeak.models import AppSettings, AudioDeviceInfo, OutputMode, QuickPhrase
 from callspeak.settings_store import SettingsStore
-from callspeak.transcript import TranscriptEntry, default_transcript_filename, format_transcript_text
+from callspeak.transcript import CAPTION_LABEL, TranscriptEntry, default_transcript_filename, format_transcript_text
+from callspeak.dsp import DialogueEnhancer, StreamingResampler
+from callspeak import stt_models
+import numpy as np
 
 
 class CallSpeakCrossPlatformCoreTests(unittest.TestCase):
@@ -140,6 +144,56 @@ class CallSpeakCrossPlatformCoreTests(unittest.TestCase):
         self.assertIn("잠시만 기다려 주세요.", rendered)
         fname = default_transcript_filename()
         self.assertTrue(fname.startswith("CallSpeak_통화기록_") and fname.endswith(".txt"))
+
+
+class LiveCaptionCoreTests(unittest.TestCase):
+    def test_streaming_resampler_48k_to_16k_is_seamless(self) -> None:
+        rate = 48_000
+        t = np.arange(rate * 2) / rate
+        tone = np.sin(2 * np.pi * 440 * t).astype(np.float32)
+        rs = StreamingResampler(rate)
+        out = np.concatenate([rs.process(tone[i:i + 1234]) for i in range(0, tone.size, 1234)])
+        self.assertAlmostEqual(out.size, 32_000, delta=4)
+        # No discontinuities at block boundaries: a clean 440 Hz tone never jumps more than ~0.2 per sample at 16 kHz.
+        self.assertLess(float(np.max(np.abs(np.diff(out[100:])))), 0.2)
+
+    def test_resampler_passthrough_at_16k(self) -> None:
+        x = np.random.default_rng(1).normal(0, 0.1, 1000).astype(np.float32)
+        self.assertTrue(np.array_equal(StreamingResampler(16_000).process(x), x))
+
+    def test_dialogue_enhancer_boosts_quiet_speech_but_not_silence(self) -> None:
+        enh = DialogueEnhancer()
+        t = np.arange(16_000) / 16_000
+        quiet = (0.01 * np.sin(2 * np.pi * 300 * t)).astype(np.float32)
+        out = np.concatenate([enh.process(quiet[i:i + 800]) for i in range(0, quiet.size, 800)])
+        self.assertGreater(float(np.sqrt(np.mean(out[-4000:] ** 2))), 0.05)
+        self.assertLessEqual(float(np.max(np.abs(out))), 1.0)
+        enh.reset()
+        silence = np.zeros(1600, dtype=np.float32)
+        self.assertEqual(float(np.max(np.abs(enh.process(silence)))), 0.0)
+
+    def test_caption_models_found_via_env_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sensevoice").mkdir()
+            for f in ("sensevoice/model.int8.onnx", "sensevoice/tokens.txt", "silero_vad.onnx"):
+                (root / f).write_bytes(b"x")
+            old = os.environ.get("CALLSPEAK_MODELS_DIR")
+            os.environ["CALLSPEAK_MODELS_DIR"] = tmp
+            try:
+                found = stt_models.find_caption_models()
+            finally:
+                if old is None:
+                    os.environ.pop("CALLSPEAK_MODELS_DIR", None)
+                else:
+                    os.environ["CALLSPEAK_MODELS_DIR"] = old
+            self.assertIsNotNone(found)
+            self.assertEqual(found.vad_model, root / "silero_vad.onnx")
+
+    def test_transcript_uses_caption_label(self) -> None:
+        entry = TranscriptEntry(text="상담원 연결은 0번", output_mode=OutputMode.LOCAL_PREVIEW, label=CAPTION_LABEL)
+        text = format_transcript_text([entry])
+        self.assertIn(f"({CAPTION_LABEL})", text)
 
 
 if __name__ == "__main__":

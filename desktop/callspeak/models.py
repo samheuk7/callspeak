@@ -81,6 +81,7 @@ class AppSettings:
     microphone_input_device_name: str | None = None
     font_size: int = 16  # 14, 16, 20, 24
     app_language: str = "ko"  # "ko" or "en"
+    caption_source_id: str | None = None  # live caption audio source (loopback or input device name)
 
 
 @dataclass(frozen=True)

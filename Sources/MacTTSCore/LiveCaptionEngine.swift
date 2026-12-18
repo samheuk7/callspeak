@@ -38,7 +38,17 @@ public enum LiveCaptionTextAccumulator {
 private final class AudioRequestBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var activeRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var analyzerBackend: CaptionStreamingBackend?
     private var lastLevelEmitTime: CFAbsoluteTime = 0
+    /// Touched only on the capture thread; reset is requested via the flag below.
+    private let enhancer = StreamingDialogueEnhancer()
+    private var needsEnhancerReset = true
+
+    func setAnalyzerBackend(_ backend: CaptionStreamingBackend?) {
+        lock.lock()
+        analyzerBackend = backend
+        lock.unlock()
+    }
 
     func setActiveRequest(_ request: SFSpeechAudioBufferRecognitionRequest?) -> SFSpeechAudioBufferRecognitionRequest? {
         lock.lock()
@@ -51,16 +61,29 @@ private final class AudioRequestBridge: @unchecked Sendable {
     func resetConverter() {
         lock.lock()
         lastLevelEmitTime = 0
+        needsEnhancerReset = true
         lock.unlock()
     }
 
     func append(buffer: AVAudioPCMBuffer) {
         lock.lock()
         let request = activeRequest
+        let backend = analyzerBackend
+        let reset = needsEnhancerReset
+        needsEnhancerReset = false
         lock.unlock()
 
-        if let request, let prepared = IncomingAudioCapturer.prepareFastSpeechBuffer(buffer), prepared.frameLength > 0 {
-            request.append(prepared)
+        guard request != nil || backend != nil else { return }
+        if reset { enhancer.reset() }
+
+        guard let prepared = IncomingAudioCapturer.prepareFastSpeechBuffer(buffer), prepared.frameLength > 0 else { return }
+        // Strix-derived dialogue boost: high-pass + soft AGC + limiter for quiet/band-limited phone & ARS audio.
+        let enhanced = enhancer.process(prepared) ?? prepared
+
+        if let backend {
+            backend.append(enhanced)
+        } else if let request {
+            request.append(enhanced)
         }
     }
 
@@ -127,6 +150,19 @@ public final class LiveCaptionEngine {
     private var lastCommittedAt: Date = .distantPast
     private var watchdogTimer: Timer?
 
+    /// Streaming backend (macOS 26 SpeechAnalyzer or offline sherpa-onnx). nil when using SFSpeechRecognizer.
+    private var analyzerBackend: CaptionStreamingBackend?
+    private var analyzerFinalizedText = ""
+    private var analyzerVolatileText = ""
+    /// Invalidates in-flight async starts when stop()/start() is called again.
+    private var startRequestID: UInt64 = 0
+    /// Commit long uninterrupted speech (e.g. ARS prompts) into the log once finalized text grows this long.
+    private let analyzerMaxPendingCharacters = 140
+
+    /// Which recognizer is active: "SpeechAnalyzer", "sherpa-onnx SenseVoice" or "SFSpeechRecognizer".
+    public private(set) var activeRecognizerName: String = ""
+    private var usingAnalyzer: Bool { analyzerBackend != nil }
+
     /// Rotate server-assisted tasks safely before Apple's ~60s continuous limit.
     private let maxTaskDurationSeconds: TimeInterval = 48.0
     /// Commit a spoken phrase into the transcript log after this much pause in speech updates.
@@ -174,10 +210,11 @@ public final class LiveCaptionEngine {
 
         stop(resetStatus: false)
         status = .starting
+        let requestID = startRequestID
 
         Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.startAsync(language: language, source: source, inputDevice: inputDevice)
+            await self.startAsync(language: language, source: source, inputDevice: inputDevice, requestID: requestID)
         }
     }
 
@@ -188,12 +225,15 @@ public final class LiveCaptionEngine {
 
         isListening = false
         sessionGeneration &+= 1
+        startRequestID &+= 1
         watchdogTimer?.invalidate()
         watchdogTimer = nil
 
         capturer.stop()
         teardownRecognitionTask()
+        teardownAnalyzerBackend()
         audioBridge.resetConverter()
+        activeRecognizerName = ""
 
         livePartialText = ""
         hasHeardNonSilentAudio = false
@@ -213,9 +253,11 @@ public final class LiveCaptionEngine {
     private func startAsync(
         language: CaptionLanguage,
         source: CaptionAudioSource,
-        inputDevice: AudioDeviceInfo?
+        inputDevice: AudioDeviceInfo?,
+        requestID: UInt64
     ) async {
         let auth = await ensureSpeechAuthorization()
+        guard requestID == startRequestID else { return }
         speechAuthorizationStatus = auth
         guard auth == .authorized else {
             let msg = appLanguage == .english
@@ -225,23 +267,46 @@ public final class LiveCaptionEngine {
             return
         }
 
-        guard let speechRecognizer = SFSpeechRecognizer(locale: language.locale) else {
-            let msg = appLanguage == .english
-                ? "Speech recognizer is unavailable for \(language.rawValue)."
-                : "\(language.rawValue) 음성 인식기를 초기화할 수 없습니다."
-            status = .error(msg)
-            return
+        // Prefer the macOS 26 SpeechAnalyzer with the system's on-device language model.
+        // It keeps one continuous session, which recognizes uninterrupted machine voices (ARS/IVR)
+        // far better than SFSpeechRecognizer's 48s / 2.6s task rotation. Falls back automatically.
+        // Engine order: macOS 26 SpeechAnalyzer -> offline sherpa-onnx SenseVoice -> SFSpeechRecognizer.
+        // Override for testing: `defaults write io.github.samheuk7.callspeak captionEngine sherpa`
+        // (values: auto | apple | sherpa | sfspeech) or the CALLSPEAK_CAPTION_ENGINE env var.
+        let preference = Self.captionEnginePreference()
+        var analyzerStarted = false
+        if preference == "auto" || preference == "apple" {
+            if #available(macOS 26.0, *) {
+                analyzerStarted = await startAnalyzerBackend(language: language, requestID: requestID)
+                guard requestID == startRequestID else { return }
+            }
+        }
+        if !analyzerStarted && (preference == "auto" || preference == "sherpa") {
+            analyzerStarted = await startSherpaBackend(language: language, requestID: requestID)
+            guard requestID == startRequestID else { return }
         }
 
-        guard speechRecognizer.isAvailable else {
-            let msg = appLanguage == .english
-                ? "Speech recognition service is currently unavailable. Check your network or macOS Dictation settings."
-                : "음성 인식 서비스를 현재 사용할 수 없습니다. 인터넷 연결 또는 macOS 받아쓰기 설정을 확인해 주세요."
-            status = .error(msg)
-            return
-        }
+        if !analyzerStarted {
+            guard let speechRecognizer = SFSpeechRecognizer(locale: language.locale) else {
+                let msg = appLanguage == .english
+                    ? "Speech recognizer is unavailable for \(language.rawValue)."
+                    : "\(language.rawValue) 음성 인식기를 초기화할 수 없습니다."
+                status = .error(msg)
+                return
+            }
 
-        self.recognizer = speechRecognizer
+            guard speechRecognizer.isAvailable else {
+                let msg = appLanguage == .english
+                    ? "Speech recognition service is currently unavailable. Check your network or macOS Dictation settings."
+                    : "음성 인식 서비스를 현재 사용할 수 없습니다. 인터넷 연결 또는 macOS 받아쓰기 설정을 확인해 주세요."
+                status = .error(msg)
+                return
+            }
+
+            self.recognizer = speechRecognizer
+            activeRecognizerName = "SFSpeechRecognizer"
+            NSLog("[CallSpeak] Live captions using SFSpeechRecognizer (onDevice=%@)", speechRecognizer.supportsOnDeviceRecognition ? "yes" : "no")
+        }
 
         // Start audio capture according to selected source
         do {
@@ -253,11 +318,14 @@ public final class LiveCaptionEngine {
                     let msg = appLanguage == .english
                         ? "No audio input device selected for captions."
                         : "자막 인식에 사용할 오디오 입력 장치가 선택되지 않았습니다."
+                    teardownAnalyzerBackend()
                     status = .error(msg)
                     return
                 }
                 let micAuth = await ensureMicrophoneAuthorization()
+                guard requestID == startRequestID else { return }
                 guard micAuth else {
+                    teardownAnalyzerBackend()
                     let msg = appLanguage == .english
                         ? "Microphone permission required for input device capture."
                         : "입력 장치 캡처를 위해 마이크 권한이 필요합니다."
@@ -267,6 +335,7 @@ public final class LiveCaptionEngine {
                 try capturer.startInputDeviceCapture(deviceID: dev.deviceID, deviceName: dev.name)
             }
         } catch {
+            teardownAnalyzerBackend()
             let errText = error.localizedDescription
             if source == .systemAudio && (errText.lowercased().contains("declined") || errText.lowercased().contains("permission") || errText.contains("권한")) {
                 status = .permissionRequired(
@@ -280,13 +349,21 @@ public final class LiveCaptionEngine {
             return
         }
 
+        guard requestID == startRequestID else {
+            // stop()/start() was called while capture was starting.
+            capturer.stop()
+            return
+        }
+
         isListening = true
         listeningStartedAt = Date()
         hasHeardNonSilentAudio = false
         didEmitSilenceHint = false
         onSilenceHintChanged?(false)
 
-        startNewRecognitionTask()
+        if !usingAnalyzer {
+            startNewRecognitionTask()
+        }
         startWatchdogTimer()
         status = .listening
     }
@@ -332,6 +409,10 @@ public final class LiveCaptionEngine {
         // Keep addsPunctuation = false so Apple's Speech service streams partial words immediately
         // without buffering 0.5–1.2s waiting to infer trailing punctuation.
         request.addsPunctuation = false
+        // Bias toward phrases common in Korean ARS / IVR prompts heard on outgoing calls.
+        if currentLanguage == .korean {
+            request.contextualStrings = Self.koreanARSPhrases
+        }
         // Use on-device automatically whenever supported (Apple Silicon),
         // and fall back cleanly to Apple Speech service on Intel Macs where supportsOnDeviceRecognition == false.
         if recognizer.supportsOnDeviceRecognition {
@@ -384,6 +465,134 @@ public final class LiveCaptionEngine {
         }
     }
 
+    private static let koreanARSPhrases: [String] = [
+        "번을 눌러 주세요", "번을 누르세요", "우물정자", "별표", "샵", "상담원 연결", "상담원",
+        "고객센터", "본인 확인", "주민등록번호", "생년월일", "휴대폰 번호", "전화번호", "카드번호",
+        "비밀번호", "인증번호", "다시 듣기", "이전 메뉴", "처음으로", "잠시만 기다려 주십시오",
+        "연결 중입니다", "통화량이 많아", "지금 거신 번호는", "없는 번호입니다", "전원이 꺼져 있어",
+        "삐 소리", "음성사서함", "입력하신", "확인되었습니다", "종료하시려면"
+    ]
+
+    // MARK: - SpeechAnalyzer (macOS 26) Backend
+
+    @available(macOS 26.0, *)
+    private func startAnalyzerBackend(language: CaptionLanguage, requestID: UInt64) async -> Bool {
+        let backend = AnalyzerSpeechBackend()
+        // Register first so a stop() during the (possibly long) model download tears it down.
+        analyzerBackend = backend
+        do {
+            let started = try await backend.start(locale: language.locale) { [weak self] event in
+                Task { @MainActor [weak self] in
+                    self?.handleAnalyzerEvent(event, requestID: requestID)
+                }
+            }
+            guard started, requestID == startRequestID else {
+                if analyzerBackend === backend { analyzerBackend = nil }
+                backend.stop()
+                return false
+            }
+        } catch {
+            NSLog("[CallSpeak] SpeechAnalyzer unavailable, falling back: %@", error.localizedDescription)
+            if analyzerBackend === backend { analyzerBackend = nil }
+            backend.stop()
+            return false
+        }
+
+        analyzerFinalizedText = ""
+        analyzerVolatileText = ""
+        audioBridge.setAnalyzerBackend(backend)
+        activeRecognizerName = "SpeechAnalyzer"
+        NSLog("[CallSpeak] Live captions using SpeechAnalyzer (on-device %@ model)", language.rawValue)
+        return true
+    }
+
+    private static func captionEnginePreference() -> String {
+        let raw = ProcessInfo.processInfo.environment["CALLSPEAK_CAPTION_ENGINE"]
+            ?? UserDefaults.standard.string(forKey: "captionEngine")
+            ?? "auto"
+        let value = raw.lowercased()
+        return ["auto", "apple", "sherpa", "sfspeech"].contains(value) ? value : "auto"
+    }
+
+    /// Offline SenseVoice + Silero VAD (sherpa-onnx). Loading the ~230 MB model takes a moment,
+    /// so it is done off the main actor.
+    private func startSherpaBackend(language: CaptionLanguage, requestID: UInt64) async -> Bool {
+        guard SherpaOnnxCaptionBackend.isBundled else { return false }
+        let lang = language == .english ? "en" : "ko"
+        let handler: @Sendable (CaptionBackendEvent) -> Void = { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleAnalyzerEvent(event, requestID: requestID)
+            }
+        }
+        let backend: SherpaOnnxCaptionBackend? = await Task.detached(priority: .userInitiated) {
+            SherpaOnnxCaptionBackend(language: lang, onEvent: handler)
+        }.value
+        guard let backend else { return false }
+        guard requestID == startRequestID else {
+            backend.stop()
+            return false
+        }
+        analyzerBackend = backend
+        analyzerFinalizedText = ""
+        analyzerVolatileText = ""
+        audioBridge.setAnalyzerBackend(backend)
+        activeRecognizerName = "sherpa-onnx SenseVoice"
+        NSLog("[CallSpeak] Live captions using offline sherpa-onnx SenseVoice (%@)", lang)
+        return true
+    }
+
+    private func teardownAnalyzerBackend() {
+        audioBridge.setAnalyzerBackend(nil)
+        analyzerBackend?.stop()
+        analyzerBackend = nil
+        analyzerFinalizedText = ""
+        analyzerVolatileText = ""
+    }
+
+    private func handleAnalyzerEvent(_ event: CaptionBackendEvent, requestID: UInt64) {
+        guard requestID == startRequestID, usingAnalyzer else { return }
+
+        switch event {
+        case .volatile(let raw):
+            analyzerVolatileText = LiveCaptionTextAccumulator.clean(raw)
+        case .final(let raw):
+            let text = LiveCaptionTextAccumulator.clean(raw)
+            if !text.isEmpty {
+                analyzerFinalizedText = analyzerFinalizedText.isEmpty ? text : analyzerFinalizedText + " " + text
+            }
+            analyzerVolatileText = ""
+        case .failed(let message):
+            stop(resetStatus: false)
+            status = .error(message)
+            return
+        }
+
+        refreshAnalyzerPartial()
+
+        if analyzerFinalizedText.count >= analyzerMaxPendingCharacters {
+            commitAnalyzerFinalizedText()
+        }
+    }
+
+    private func refreshAnalyzerPartial() {
+        let combined = LiveCaptionTextAccumulator.clean(analyzerFinalizedText + " " + analyzerVolatileText)
+        if combined != livePartialText {
+            livePartialText = combined
+            lastPartialUpdatedAt = combined.isEmpty ? nil : Date()
+        }
+    }
+
+    /// Commits only finalized analyzer text, keeping the in-progress volatile text on screen,
+    /// so a phrase is never logged twice when its volatile result later becomes final.
+    private func commitAnalyzerFinalizedText() {
+        let candidate = LiveCaptionTextAccumulator.clean(analyzerFinalizedText)
+        analyzerFinalizedText = ""
+        let remaining = LiveCaptionTextAccumulator.clean(analyzerVolatileText)
+        livePartialText = remaining
+        lastPartialUpdatedAt = remaining.isEmpty ? nil : Date()
+        commitCandidate(candidate)
+    }
+
     private func teardownRecognitionTask() {
         let oldRequest = audioBridge.setActiveRequest(nil)
         oldRequest?.endAudio()
@@ -393,10 +602,15 @@ public final class LiveCaptionEngine {
 
     private func commitCurrentPartialIfNeeded() {
         let candidate = LiveCaptionTextAccumulator.clean(livePartialText)
-        let elapsed = Date().timeIntervalSince(lastCommittedAt)
         livePartialText = ""
         lastPartialUpdatedAt = nil
+        analyzerFinalizedText = ""
+        analyzerVolatileText = ""
+        commitCandidate(candidate)
+    }
 
+    private func commitCandidate(_ candidate: String) {
+        let elapsed = Date().timeIntervalSince(lastCommittedAt)
         guard LiveCaptionTextAccumulator.shouldCommit(
             candidate: candidate,
             lastCommitted: lastCommittedText,
@@ -430,6 +644,17 @@ public final class LiveCaptionEngine {
                 didEmitSilenceHint = true
                 onSilenceHintChanged?(true)
             }
+        }
+
+        // SpeechAnalyzer keeps one continuous session: no task rotation, and only finalized text is committed.
+        if usingAnalyzer {
+            if let lastUpdate = lastPartialUpdatedAt,
+               !analyzerFinalizedText.isEmpty,
+               analyzerVolatileText.isEmpty,
+               now.timeIntervalSince(lastUpdate) >= utterancePauseSeconds {
+                commitAnalyzerFinalizedText()
+            }
+            return
         }
 
         // 2. Finalize utterance after brief speaker pause so conversation stays cleanly segmented.
