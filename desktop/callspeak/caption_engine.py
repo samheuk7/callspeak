@@ -4,12 +4,18 @@ Pipeline (all on-device, no network):
     audio source (loopback / input device)
       -> mono -> 16 kHz resample -> DialogueEnhancer (Strix-derived boost)
       -> Silero VAD (speech segmentation, ONNX Runtime)
-      -> Whisper (Korean/English ASR via whisper.cpp, pywhispercpp binding)
+      -> Whisper (Korean/English ASR), run by one of two engines:
+           whisper.cpp through the pywhispercpp binding, or
+           CallSpeak's own NumPy engine (callspeak.clearline) on the same model file.
 
 Whisper is a non-streaming model, so live feedback comes from re-decoding the
 in-progress speech segment every PARTIAL_INTERVAL_S seconds (partial text, with a reduced
-audio context so it stays fast on CPU); the full segment is decoded once more with the full
-context when the speaker pauses (final text).
+audio context so it stays fast on CPU); the full segment is decoded once more when the
+speaker pauses (final text). whisper.cpp uses the full 30 s context for final text; Quick Clearline
+sizes the encoder to the speech for both.
+
+CALLSPEAK_ASR_ENGINE selects the engine: "whispercpp", "clearline", or "auto" (default:
+whisper.cpp when pywhispercpp is installed, otherwise Quick Clearline).
 """
 
 from __future__ import annotations
@@ -27,9 +33,13 @@ from typing import Callable
 import numpy as np
 
 from .dsp import TARGET_SAMPLE_RATE, DialogueEnhancer, StreamingResampler, to_mono
-from .stt_models import CaptionModelPaths, find_caption_models
+from .stt_models import CLEARLINE_PREFERRED_MODELS, CaptionModelPaths, find_caption_models
 
 LOOPBACK_SOURCE_ID = "__system_loopback__"
+
+ASR_ENGINE_ENV = "CALLSPEAK_ASR_ENGINE"
+ENGINE_WHISPERCPP = "whispercpp"
+ENGINE_CLEARLINE = "clearline"
 
 ARS_FILLER_ONLY = {"", ".", ",", "?", "!", "음", "어", "아", "네.", "음."}
 
@@ -134,6 +144,41 @@ class WhisperRecognizer:
         return "".join(seg.text for seg in segments)
 
 
+class QuickClearlineRecognizer:
+    """CallSpeak's own Whisper engine (NumPy). Not thread-safe: use from one worker thread."""
+
+    def __init__(self, model_path: str, language: str) -> None:
+        from dataclasses import replace
+
+        from .clearline import DecodeOptions, QuickClearline
+
+        self.language = language
+        final = DecodeOptions(language=language)
+        self._final = final
+        # Partials: greedy only, no temperature fallback, so they stay quick.
+        self._partial = replace(final, temperatures=(0.0,))
+        self._engine = QuickClearline(model_path, final)
+
+    def transcribe(self, samples: np.ndarray, partial: bool) -> str:
+        return self._engine.transcribe(samples, self._partial if partial else self._final).text
+
+
+def _pywhispercpp_available() -> bool:
+    try:
+        import pywhispercpp.model  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def selected_asr_engine() -> str:
+    """"clearline" when asked for or when pywhispercpp is missing, otherwise whisper.cpp."""
+    choice = os.environ.get(ASR_ENGINE_ENV, "auto").strip().lower()
+    if choice != ENGINE_CLEARLINE and _pywhispercpp_available():
+        return ENGINE_WHISPERCPP
+    return ENGINE_CLEARLINE
+
+
 class CaptionEngine:
     """Thread-based live caption engine. Callbacks are invoked from a worker thread."""
 
@@ -160,6 +205,7 @@ class CaptionEngine:
         self.language = language
         self.num_threads = num_threads or default_num_threads()
         self.models = models
+        self.asr_engine = selected_asr_engine()
 
         self._recognizer = None
         self._vad = None
@@ -175,7 +221,11 @@ class CaptionEngine:
         return find_caption_models() is not None
 
     def _load_models(self) -> None:
-        paths = self.models or find_caption_models()
+        use_clearline = self.asr_engine == ENGINE_CLEARLINE
+        if self.models is not None:
+            paths = self.models
+        else:
+            paths = find_caption_models(CLEARLINE_PREFERRED_MODELS) if use_clearline else find_caption_models()
         if paths is None and (self._recognizer is None or self._vad is None):
             raise RuntimeError(
                 "자막 인식 모델을 찾을 수 없습니다. 설치 파일을 다시 설치하거나 "
@@ -183,7 +233,10 @@ class CaptionEngine:
             )
         self.models = paths
         if self._recognizer is None:
-            self._recognizer = WhisperRecognizer(str(paths.asr_model), self.language, self.num_threads)
+            if use_clearline:
+                self._recognizer = QuickClearlineRecognizer(str(paths.asr_model), self.language)
+            else:
+                self._recognizer = WhisperRecognizer(str(paths.asr_model), self.language, self.num_threads)
         if self._vad is None:
             from .vad import StreamingVad
 

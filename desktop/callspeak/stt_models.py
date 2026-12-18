@@ -25,6 +25,16 @@ PREFERRED_WHISPER_MODELS = (
     "ggml-base.bin",
 )
 
+# Quick Clearline (NumPy) expands quantized weights to float32, so it prefers small over
+# large-v3-turbo (about 1 GB of memory instead of over 3 GB).
+CLEARLINE_PREFERRED_MODELS = (
+    "ggml-small.bin",
+    "ggml-small-q8_0.bin",
+    "ggml-small-q5_1.bin",
+    "ggml-large-v3-turbo-q5_0.bin",
+    "ggml-base.bin",
+)
+
 
 @dataclass(frozen=True)
 class CaptionModelPaths:
@@ -58,10 +68,10 @@ def candidate_model_roots() -> list[Path]:
     return roots
 
 
-def find_whisper_model(whisper_dir: Path) -> Path | None:
+def find_whisper_model(whisper_dir: Path, preferred: tuple[str, ...] = PREFERRED_WHISPER_MODELS) -> Path | None:
     if not whisper_dir.is_dir():
         return None
-    for name in PREFERRED_WHISPER_MODELS:
+    for name in preferred:
         candidate = whisper_dir / name
         if candidate.is_file():
             return candidate
@@ -69,12 +79,12 @@ def find_whisper_model(whisper_dir: Path) -> Path | None:
     return others[0] if others else None
 
 
-def find_caption_models() -> CaptionModelPaths | None:
+def find_caption_models(preferred: tuple[str, ...] = PREFERRED_WHISPER_MODELS) -> CaptionModelPaths | None:
     for root in candidate_model_roots():
         vad = root / "silero_vad.onnx"
         if not vad.is_file():
             continue
-        asr = find_whisper_model(root / "whisper")
+        asr = find_whisper_model(root / "whisper", preferred)
         if asr is not None:
             return CaptionModelPaths(asr_model=asr, vad_model=vad)
     return None

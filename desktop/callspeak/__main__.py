@@ -34,6 +34,7 @@ def caption_self_test(wav_path: str) -> int:
                            on_error=lambda m: print("error:", m))
     started = time.time()
     engine._load_models()
+    print(f"engine: {engine.asr_engine}, model: {engine.models.asr_model.name}", flush=True)
     engine._running.set()
     import threading
 

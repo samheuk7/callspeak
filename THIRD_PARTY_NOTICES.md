@@ -56,6 +56,7 @@ Intel macOS · Windows · Linux 빌드에는 오프라인 실시간 자막 엔�
 | --- | --- | --- | --- |
 | whisper.cpp / ggml v1.9.6 (macOS: `libwhisper` and `libggml*` dylibs) | Speech recognition and VAD runtime | MIT | https://github.com/ggml-org/whisper.cpp |
 | pywhispercpp (Windows / Linux; ships its own whisper.cpp build) | Python bindings for whisper.cpp | MIT | https://github.com/absadiki/pywhispercpp |
+| CallSpeak Quick Clearline engine (`desktop/callspeak/clearline`, NumPy; optional, `CALLSPEAK_ASR_ENGINE=clearline`) | Runs the same Whisper ggml files without whisper.cpp; its file reader and decoding rules follow whisper.cpp | MIT (CallSpeak; follows whisper.cpp) | https://github.com/ggml-org/whisper.cpp |
 | Whisper model weights (`ggml-small.bin` by default), converted to ggml by the whisper.cpp project | Korean / English speech recognition | MIT (OpenAI) | https://github.com/openai/whisper |
 | Silero VAD v6 (`silero_vad.onnx`; macOS uses the ggml conversion shipped with whisper.cpp) | Speech segmentation | MIT | https://github.com/snakers4/silero-vad |
 | ONNX Runtime (Windows / Linux) | Runs the Silero VAD model | MIT | https://github.com/microsoft/onnxruntime |
